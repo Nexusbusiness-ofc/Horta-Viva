@@ -140,8 +140,19 @@
         }
       })();
     </script>
-    <!-- Google Identity Services (GIS) para Sincronização Google Drive -->
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Google Identity Services (GIS) para Sincronização Google Drive (apenas Web; Android usa SDK nativo) -->
+    <script>
+      (function () {
+        var isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        if (!isNative) {
+          var s = document.createElement('script');
+          s.async = true;
+          s.defer = true;
+          s.src = 'https://accounts.google.com/gsi/client';
+          document.head.appendChild(s);
+        }
+      })();
+    </script>
     <title>Horta Viva — Guia de Cultivo, Horta Biológica e Identificador IA</title>
   </head>
   <body>

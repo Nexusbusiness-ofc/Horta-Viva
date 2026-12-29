@@ -13,13 +13,33 @@ const STORAGE_KEYS = {
 
 const DRIVE_FILE_NAME = "horta_viva_quinta.json";
 const DRIVE_APP_DATA_SPACE = "appDataFolder";
-const SCOPES = [
+const SCOPES_LIST = [
   "https://www.googleapis.com/auth/drive.appdata",
   "https://www.googleapis.com/auth/drive.file",
   "https://www.googleapis.com/auth/userinfo.profile",
   "https://www.googleapis.com/auth/userinfo.email",
   "openid",
-].join(" ");
+];
+const SCOPES = SCOPES_LIST.join(" ");
+
+function isNativeAndroid() {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.Capacitor?.isNativePlatform === "function" &&
+      window.Capacitor.isNativePlatform() &&
+      typeof window.Capacitor?.getPlatform === "function" &&
+      window.Capacitor.getPlatform() === "android"
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function getNativeGoogleAuthPlugin() {
+  const { registerPlugin } = await import("@capacitor/core");
+  return registerPlugin("NativeGoogleAuth");
+}
 
 let tokenClientInstance = null;
 let gisScriptLoaded = false;
@@ -152,9 +172,130 @@ function notifySyncState(status = "idle", detail = "") {
 }
 
 // Iniciar sessão com a conta Google e obter permissão para o Google Drive
+async function finalizeGoogleTokenResponse(tokenResponse) {
+  if (tokenResponse.error) {
+    notifySyncState("error", tokenResponse.error);
+    throw new Error(tokenResponse.error_description || tokenResponse.error);
+  }
+
+  accountTransitionInProgress = true;
+  let prepared = false;
+  try {
+    const accessToken = tokenResponse.access_token;
+    const expiresIn = Number(tokenResponse.expires_in || 3600);
+    const expiresAt = Date.now() + (expiresIn - 60) * 1000;
+
+    const prevGoogleUser = getGoogleUser();
+
+    // Carregar o perfil real a partir do endpoint userinfo da Google
+    let profile = null;
+    try {
+      const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      if (userRes.ok) {
+        profile = await userRes.json();
+      }
+    } catch (e) {
+      console.warn("Não foi possível carregar o perfil Google detalhado:", e);
+    }
+
+    if (!profile?.email || !(profile.sub || profile.id) || !accessToken) {
+      throw new Error('Não foi possível confirmar a identidade Google. A conta e os dados anteriores foram mantidos.');
+    }
+    const account = prepareGoogleAccountState(profile);
+    prepared = true;
+    // Activate credentials only after the old farm has a recovery copy.
+    localStorage.removeItem('hortaviva_logged_out');
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
+    localStorage.setItem(STORAGE_KEYS.TOKEN_EXPIRES_AT, String(expiresAt));
+    localStorage.setItem(STORAGE_KEYS.GRANTED_SCOPES, tokenResponse.scope || SCOPES);
+    const newEmail = (profile?.email || "").toLowerCase().trim();
+    const prevEmail = (prevGoogleUser?.email || "").toLowerCase().trim();
+    const isAccountSwitch = Boolean(prevEmail && newEmail && prevEmail !== newEmail);
+
+    if (account.changed || isAccountSwitch || !prevEmail || prevEmail !== newEmail) {
+      localStorage.removeItem(STORAGE_KEYS.DRIVE_FILE_ID);
+      localStorage.removeItem(STORAGE_KEYS.LEGACY_DRIVE_FILE_ID);
+      localStorage.removeItem(STORAGE_KEYS.LAST_SYNC);
+    }
+
+    try {
+      const rawSub = localStorage.getItem("hortaviva_pro_subscription");
+      if (rawSub) {
+        const sub = JSON.parse(rawSub);
+        const subEmail = (sub.google_email || sub.customer_email || "").toLowerCase().trim();
+        if (!newEmail || !subEmail || subEmail !== newEmail) {
+          console.info("[GoogleSync] Subscrição local não pertence a esta conta. Removendo:", subEmail, "vs", newEmail);
+          localStorage.removeItem("hortaviva_pro_subscription");
+          window.dispatchEvent(new CustomEvent("hortaviva_subscription_changed"));
+        }
+      }
+    } catch {
+      localStorage.removeItem("hortaviva_pro_subscription");
+    }
+
+    const googleUser = {
+      id: profile?.sub || profile?.id || (isAccountSwitch ? `google_${Date.now()}` : prevGoogleUser?.id) || `google_${Date.now()}`,
+      email: profile?.email || (isAccountSwitch ? "agricultor@gmail.com" : prevGoogleUser?.email) || "agricultor@gmail.com",
+      name: profile?.name || (isAccountSwitch ? "Agricultor Google" : prevGoogleUser?.name) || "Agricultor Google",
+      full_name: profile?.name || (isAccountSwitch ? "Agricultor Google" : prevGoogleUser?.full_name) || "Agricultor Google",
+      picture: profile?.picture || (isAccountSwitch ? "" : prevGoogleUser?.picture) || "",
+      avatar_url: profile?.picture || (isAccountSwitch ? "" : prevGoogleUser?.avatar_url) || "",
+      avatar_emoji: "🌾",
+      auth_provider: "google",
+    };
+
+    localStorage.setItem(STORAGE_KEYS.GOOGLE_USER, JSON.stringify(googleUser));
+    accountTransitionInProgress = false;
+    activeAutomaticSync = null;
+    automaticSyncQueued = false;
+    localAuth.loginWithGoogleUser(googleUser, accessToken, { accountPrepared: true, accountChanged: account.changed });
+
+    notifySyncState("synced", "Ligado com sucesso à conta Google.");
+    return accessToken;
+  } catch (error) {
+    accountTransitionInProgress = false;
+    if (prepared) {
+      localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
+      localStorage.removeItem(STORAGE_KEYS.TOKEN_EXPIRES_AT);
+      localStorage.removeItem(STORAGE_KEYS.GOOGLE_USER);
+      localStorage.removeItem('base44_access_token');
+      localStorage.setItem('hortaviva_logged_out', 'true');
+      window.dispatchEvent(new CustomEvent('hortaviva_auth_changed'));
+    }
+    notifySyncState('error', error.message);
+    throw error;
+  }
+}
+
 export async function connectGoogleDrive(options = {}) {
   const promptMode = options.prompt !== undefined ? options.prompt : "select_account";
   const loginHint = options.login_hint || getGoogleUser()?.email || undefined;
+
+  // No Android nativo, usa Google Play Services AuthorizationClient (em total conformidade com a política OAuth 2.0 da Google)
+  if (isNativeAndroid()) {
+    try {
+      const NativeGoogleAuth = await getNativeGoogleAuthPlugin();
+      const authRes = await NativeGoogleAuth.authorize({
+        scopes: SCOPES_LIST,
+        allowResolution: promptMode !== "",
+        loginHint: loginHint || null,
+      });
+      const granted = Array.isArray(authRes?.grantedScopes) && authRes.grantedScopes.length > 0
+        ? authRes.grantedScopes.join(" ")
+        : SCOPES;
+      return await finalizeGoogleTokenResponse({
+        access_token: authRes.accessToken,
+        expires_in: authRes.expiresIn || 3500,
+        scope: granted,
+      });
+    } catch (err) {
+      notifySyncState("error", err?.message || "Autorização Google cancelada");
+      throw new Error(err?.message || "Não foi possível iniciar sessão com a Google.");
+    }
+  }
+
   const clientId = getGoogleClientId();
   if (!clientId) {
     throw new Error("ID de Cliente Google não configurado.");
@@ -173,103 +314,10 @@ export async function connectGoogleDrive(options = {}) {
           reject(new Error(err?.message || "Autorização Google cancelada."));
         },
         callback: async (tokenResponse) => {
-          if (tokenResponse.error) {
-            notifySyncState("error", tokenResponse.error);
-            return reject(new Error(tokenResponse.error_description || tokenResponse.error));
-          }
-
-          accountTransitionInProgress = true;
-          let prepared = false;
           try {
-          const accessToken = tokenResponse.access_token;
-          const expiresIn = Number(tokenResponse.expires_in || 3600);
-          const expiresAt = Date.now() + (expiresIn - 60) * 1000;
-
-          const prevGoogleUser = getGoogleUser();
-
-          // 2. Carregar o perfil real a partir do endpoint userinfo da Google
-          let profile = null;
-          try {
-            const userRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
-              headers: { Authorization: `Bearer ${accessToken}` },
-            });
-            if (userRes.ok) {
-              profile = await userRes.json();
-            }
-          } catch (e) {
-            console.warn("Não foi possível carregar o perfil Google detalhado:", e);
-          }
-
-          if (!profile?.email || !(profile.sub || profile.id) || !accessToken) {
-            throw new Error('Não foi possível confirmar a identidade Google. A conta e os dados anteriores foram mantidos.');
-          }
-          const account = prepareGoogleAccountState(profile);
-          prepared = true;
-          // Activate credentials only after the old farm has a recovery copy.
-          localStorage.removeItem('hortaviva_logged_out');
-          localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
-          localStorage.setItem(STORAGE_KEYS.TOKEN_EXPIRES_AT, String(expiresAt));
-          localStorage.setItem(STORAGE_KEYS.GRANTED_SCOPES, tokenResponse.scope || SCOPES);
-          const newEmail = (profile?.email || "").toLowerCase().trim();
-          const prevEmail = (prevGoogleUser?.email || "").toLowerCase().trim();
-          const isAccountSwitch = Boolean(prevEmail && newEmail && prevEmail !== newEmail);
-
-          // Se trocou de conta Google ou ligou uma nova, limpar cache de ficheiro anterior
-          if (account.changed || isAccountSwitch || !prevEmail || prevEmail !== newEmail) {
-            localStorage.removeItem(STORAGE_KEYS.DRIVE_FILE_ID);
-            localStorage.removeItem(STORAGE_KEYS.LEGACY_DRIVE_FILE_ID);
-            localStorage.removeItem(STORAGE_KEYS.LAST_SYNC);
-          }
-
-          // 3. Validação estrita da subscrição: NUNCA herdar de outra conta
-          try {
-            const rawSub = localStorage.getItem("hortaviva_pro_subscription");
-            if (rawSub) {
-              const sub = JSON.parse(rawSub);
-              const subEmail = (sub.google_email || sub.customer_email || "").toLowerCase().trim();
-              // A subscrição SÓ permanece se pertencer comprovadamente a esta exata conta Google
-              if (!newEmail || !subEmail || subEmail !== newEmail) {
-                console.info("[GoogleSync] Subscrição local não pertence a esta conta. Removendo:", subEmail, "vs", newEmail);
-                localStorage.removeItem("hortaviva_pro_subscription");
-                window.dispatchEvent(new CustomEvent("hortaviva_subscription_changed"));
-              }
-            }
-          } catch (subErr) {
-            localStorage.removeItem("hortaviva_pro_subscription");
-          }
-
-          let googleUser = {
-            id: profile?.sub || profile?.id || (isAccountSwitch ? `google_${Date.now()}` : prevGoogleUser?.id) || `google_${Date.now()}`,
-            email: profile?.email || (isAccountSwitch ? "agricultor@gmail.com" : prevGoogleUser?.email) || "agricultor@gmail.com",
-            name: profile?.name || (isAccountSwitch ? "Agricultor Google" : prevGoogleUser?.name) || "Agricultor Google",
-            full_name: profile?.name || (isAccountSwitch ? "Agricultor Google" : prevGoogleUser?.full_name) || "Agricultor Google",
-            picture: profile?.picture || (isAccountSwitch ? "" : prevGoogleUser?.picture) || "",
-            avatar_url: profile?.picture || (isAccountSwitch ? "" : prevGoogleUser?.avatar_url) || "",
-            avatar_emoji: "🌾",
-            auth_provider: "google",
-          };
-
-          localStorage.setItem(STORAGE_KEYS.GOOGLE_USER, JSON.stringify(googleUser));
-          accountTransitionInProgress = false;
-          activeAutomaticSync = null;
-          automaticSyncQueued = false;
-          localAuth.loginWithGoogleUser(googleUser, accessToken, { accountPrepared: true, accountChanged: account.changed });
-
-          notifySyncState("synced", "Ligado com sucesso à conta Google.");
-          resolve(accessToken);
+            const token = await finalizeGoogleTokenResponse(tokenResponse);
+            resolve(token);
           } catch (error) {
-            accountTransitionInProgress = false;
-            if (prepared) {
-              // Fail closed if storage fails after restoring the destination.
-              // Account snapshots remain available; never sync it as the old user.
-              localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
-              localStorage.removeItem(STORAGE_KEYS.TOKEN_EXPIRES_AT);
-              localStorage.removeItem(STORAGE_KEYS.GOOGLE_USER);
-              localStorage.removeItem('base44_access_token');
-              localStorage.setItem('hortaviva_logged_out', 'true');
-              window.dispatchEvent(new CustomEvent('hortaviva_auth_changed'));
-            }
-            notifySyncState('error', error.message);
             reject(error);
           }
         },
@@ -286,7 +334,13 @@ export async function connectGoogleDrive(options = {}) {
 export function disconnectGoogleDrive() {
   preserveCurrentGoogleAccount();
   const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
-  if (token && window.google?.accounts?.oauth2?.revoke) {
+  if (isNativeAndroid()) {
+    if (token) {
+      getNativeGoogleAuthPlugin()
+        .then((plugin) => plugin.revokeAccess({ token }))
+        .catch(() => {});
+    }
+  } else if (token && window.google?.accounts?.oauth2?.revoke) {
     try {
       window.google.accounts.oauth2.revoke(token, () => {});
     } catch {}
