@@ -1,7 +1,8 @@
 import { useI18n } from "@/lib/I18nContext";
 import React, { useState, useRef, useEffect } from "react";
 import { X, Camera, Upload, Sparkles, Scissors, AlertTriangle, CheckCircle2, AlertCircle, Wrench, ShieldCheck, RotateCcw, MessageCircle, Send, Loader2, ArrowRight, Lightbulb, ChevronDown, ChevronUp, Eye } from "lucide-react";
-import { analyzePodaMondaWithGemini, askGeminiAboutPhoto } from "@/api/geminiClient";
+import { analyzePodaMondaWithGemini, askGeminiAboutPhoto, hasGeminiApiKey } from "@/api/geminiClient";
+import { analyzePodaMondaLocally, answerPhotoQuestionLocally } from "@/lib/localVisionAI";
 import { useSubscription, incrementPhotoUsage, incrementAIUsage, PLUS_PHOTO_LIMIT, PRO_PHOTO_LIMIT, FREE_PHOTO_LIMIT } from "@/lib/subscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { useToast } from "@/components/ui/use-toast";
@@ -83,7 +84,17 @@ export default function PodaMondaAIModal({
     setLoading(true);
     setResult(null);
     try {
-      const data = await analyzePodaMondaWithGemini(image, userPreference);
+      let data = null;
+      if (hasGeminiApiKey()) {
+        try {
+          data = await analyzePodaMondaWithGemini(image, userPreference);
+        } catch (geminiErr) {
+          console.warn("Gemini indisponível em Podas/Mondas, a usar análise local:", geminiErr);
+          data = await analyzePodaMondaLocally(image, userPreference);
+        }
+      } else {
+        data = await analyzePodaMondaLocally(image, userPreference);
+      }
       setResult(data);
       if (!isUltra) {
         const updatedCount = incrementPhotoUsage();
@@ -144,7 +155,16 @@ DIAGNÓSTICO INICIAL:
 
 Responde à pergunta do utilizador na língua configurada na app, de forma extremamente prática, direta e segura para a árvore ou cultura, baseando-te nos pormenores visíveis nesta foto.
 Pergunta: ${textToSend}`;
-      const reply = await askGeminiAboutPhoto(image, systemPrompt);
+      let reply = "";
+      if (hasGeminiApiKey()) {
+        try {
+          reply = await askGeminiAboutPhoto(image, systemPrompt);
+        } catch {
+          reply = answerPhotoQuestionLocally(textToSend, { name: result?.plant_name, subject_type: "planta", action_treatment: result?.cautions_and_healing, when_to_harvest: result?.season_timing_advice, immediate_actions: result?.what_to_do });
+        }
+      } else {
+        reply = answerPhotoQuestionLocally(textToSend, { name: result?.plant_name, subject_type: "planta", action_treatment: result?.cautions_and_healing, when_to_harvest: result?.season_timing_advice, immediate_actions: result?.what_to_do });
+      }
       setChatMessages(prev => [...prev, {
         role: "assistant",
         text: reply

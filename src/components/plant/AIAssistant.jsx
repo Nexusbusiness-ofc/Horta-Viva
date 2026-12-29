@@ -3,7 +3,7 @@ import { useI18n } from "@/lib/I18nContext";
 import React, { useState, useRef, useEffect } from "react";
 import { Sparkles, Send, Loader2, Camera } from "lucide-react";
 import { Link } from "react-router-dom";
-import { askGeminiAgriculturalAI } from "@/api/geminiClient";
+import { askGeminiAgriculturalAI, hasGeminiApiKey } from "@/api/geminiClient";
 import { useSubscription, incrementAIUsage, PLUS_AI_LIMIT, FREE_AI_LIMIT } from "@/lib/subscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 export default function AIAssistant({
@@ -75,7 +75,22 @@ ${plantContext}
 Pergunta do utilizador: "${question}"
 
 Responde de forma clara, prática e direta na língua configurada na app. Se a pergunta for sobre o que plantar agora, usa os dados acima para recomendar plantas cujos meses de sementeira ou plantação incluem o mês atual. Se for sobre uma planta específica, dá instruções práticas. Se não souberes exactamente, usa o teu conhecimento geral sobre hortas em Portugal. Sê conciso mas completo.`;
-      const res = await askGeminiAgriculturalAI(prompt);
+      let res = "";
+      if (hasGeminiApiKey()) {
+        res = await askGeminiAgriculturalAI(prompt);
+      } else {
+        const currentMonthNum = new Date().getMonth() + 1;
+        const qLower = question.toLowerCase();
+        const matched = (plants || []).find(p => qLower.includes((p.name || "").toLowerCase()));
+        if (matched) {
+          res = `🌱 **${matched.name}** (${matched.category || "Hortícola"}):\n\n• **Sementeira (meses):** ${(matched.sow_months || []).join(", ") || "—"}\n• **Plantação (meses):** ${(matched.plant_months || []).join(", ") || "—"}\n• **Colheita (meses):** ${(matched.harvest_months || []).join(", ") || "—"}\n• **Sol:** ${matched.sun_requirements || "Sol pleno"}\n• **Rega:** ${matched.water_requirements || "Moderada"}\n• **Instruções:** ${matched.sow_instructions || matched.plant_instructions || "Manter solo fértil e regado."}\n• **Armazenamento:** ${matched.storage_instructions || "Guardar em local fresco e seco."}`;
+        } else if (/este mês|agora|plantar|semear|época/.test(qLower)) {
+          const sowNow = (plants || []).filter(p => (p.sow_months || []).includes(currentMonthNum)).slice(0, 8);
+          res = `📅 **Sugestões para ${currentMonth}:**\n\n${sowNow.map(p => `• ${p.emoji || "🌱"} **${p.name}** (${p.category || "Horta"}) — ${p.water_requirements || "Rega moderada"}`).join("\n")}\n\n💡 *Carrega em qualquer cultura no Catálogo para ver o plano completo.*`;
+        } else {
+          res = "🌱 Estou em modo local offline! Pergunta-me pelo **nome de uma cultura** (ex.: *Como plantar tomate?*, *Como armazenar cebola?*) ou pergunta **«O que devo plantar este mês?»**. Para respostas livres sobre qualquer tema, podes também adicionar uma chave Gemini opcional no **Identificador IA**.";
+        }
+      }
       setMessages(prev => [...prev, {
         role: "assistant",
         text: res

@@ -1,9 +1,10 @@
 import { useI18n } from "@/lib/I18nContext";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sparkles, Check, ArrowRight, ShieldCheck, Camera, Sprout, PawPrint, Bug, RefreshCw, ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import GoogleIcon from "@/components/GoogleIcon";
 import { syncSubscriptionWithGoogleAccount, isGoogleConnected, getGoogleUser } from "@/lib/googleSync";
-import { getCheckoutUrl, validateAndActivateSubscription, useSubscription, resetSubscriptionToFree, FREE_PLANTATIONS_LIMIT, FREE_ANIMALS_LIMIT, FREE_AI_LIMIT, FREE_PHOTO_LIMIT, PLUS_PLANTATIONS_LIMIT, PLUS_ANIMALS_LIMIT, PLUS_PHOTO_LIMIT, PLUS_AI_LIMIT, PRO_PLANTATIONS_LIMIT, PRO_ANIMALS_LIMIT, PRO_PHOTO_LIMIT } from "@/lib/subscription";
+import { getCheckoutUrl, validateAndActivateSubscription, activatePlusSubscription, activateProSubscription, activateUltraSubscription, useSubscription, resetSubscriptionToFree, FREE_PLANTATIONS_LIMIT, FREE_ANIMALS_LIMIT, FREE_AI_LIMIT, FREE_PHOTO_LIMIT, PLUS_PLANTATIONS_LIMIT, PLUS_ANIMALS_LIMIT, PLUS_PHOTO_LIMIT, PLUS_AI_LIMIT, PRO_PLANTATIONS_LIMIT, PRO_ANIMALS_LIMIT, PRO_PHOTO_LIMIT } from "@/lib/subscription";
+import { isPlayBillingAvailable, fetchPlaySubscriptions, purchasePlaySubscription, restorePlaySubscriptions } from "@/lib/playBilling";
 import { useToast } from "@/components/ui/use-toast";
 export default function ProSubscriptionView({
   onSubscribed
@@ -21,10 +22,51 @@ export default function ProSubscriptionView({
   } = useSubscription();
   const [emailInput, setEmailInput] = useState("");
   const [restoring, setRestoring] = useState(false);
+  const [purchasingTier, setPurchasingTier] = useState(null);
+  const [playPrices, setPlayPrices] = useState({});
   const [showFaq, setShowFaq] = useState(null);
+  const isAndroidBilling = isPlayBillingAvailable();
   const {
     toast
   } = useToast();
+  useEffect(() => {
+    if (!isAndroidBilling) return;
+    fetchPlaySubscriptions().then(setPlayPrices).catch(() => {});
+  }, [isAndroidBilling]);
+  const activateByTier = (targetTier, sessionId) => {
+    const details = { verified: true, source: "google_play", session_id: sessionId || `play_${Date.now()}`, tier: targetTier };
+    if (targetTier === "ultra") return activateUltraSubscription(details);
+    if (targetTier === "pro") return activateProSubscription(details);
+    return activatePlusSubscription(details);
+  };
+  const handlePlanPurchase = async (targetTier) => {
+    if (!isAndroidBilling) {
+      window.open(getCheckoutUrl(targetTier), "_blank", "noopener,noreferrer");
+      return;
+    }
+    setPurchasingTier(targetTier);
+    try {
+      const res = await purchasePlaySubscription(targetTier);
+      activateByTier(targetTier, res.orderId || res.purchaseToken);
+      const label = targetTier === "ultra" ? "Ultra" : targetTier === "pro" ? "Pro" : "Plus";
+      toast({
+        title: `🎉 Plano ${label} Ativado!`,
+        description: "A tua subscrição Google Play foi confirmada com sucesso."
+      });
+      if (onSubscribed) onSubscribed();
+    } catch (err) {
+      const msg = String(err?.message || err);
+      if (!msg.toLowerCase().includes("cancelada")) {
+        toast({
+          variant: "destructive",
+          title: "Não foi possível concluir a compra",
+          description: msg
+        });
+      }
+    } finally {
+      setPurchasingTier(null);
+    }
+  };
   const handleResetToFree = async () => {
     if (window.confirm("Pretendes repor esta conta para o Plano Base Gratuito?")) {
       await resetSubscriptionToFree();
@@ -34,18 +76,31 @@ export default function ProSubscriptionView({
       });
     }
   };
-  const handleSubscribeUltra = () => {
-    window.open(getCheckoutUrl("ultra"), "_blank", "noopener,noreferrer");
-  };
-  const handleSubscribePro = () => {
-    window.open(getCheckoutUrl("pro"), "_blank", "noopener,noreferrer");
-  };
-  const handleSubscribePlus = () => {
-    window.open(getCheckoutUrl("plus"), "_blank", "noopener,noreferrer");
-  };
+  const handleSubscribeUltra = () => handlePlanPurchase("ultra");
+  const handleSubscribePro = () => handlePlanPurchase("pro");
+  const handleSubscribePlus = () => handlePlanPurchase("plus");
   const handleGoogleSyncRestore = async () => {
     setRestoring(true);
     try {
+      if (isAndroidBilling) {
+        const playRes = await restorePlaySubscriptions();
+        if (playRes.success && playRes.restored && playRes.tier) {
+          activateByTier(playRes.tier, playRes.orderId || playRes.purchaseToken);
+          const tierName = playRes.tier === "ultra" ? "Ultra" : playRes.tier === "pro" ? "Pro" : "Plus";
+          toast({
+            title: `🎉 Subscrição ${tierName} Restaurada!`,
+            description: "A tua subscrição Google Play foi restaurada neste dispositivo."
+          });
+          if (onSubscribed) onSubscribed();
+          return;
+        }
+        toast({
+          variant: "destructive",
+          title: "Nenhuma subscrição ativa",
+          description: "Não foi encontrada nenhuma subscrição Google Play ativa nesta conta."
+        });
+        return;
+      }
       const res = await syncSubscriptionWithGoogleAccount(true);
       if (res.success && res.restored) {
         const tierName = res.tier === "ultra" ? "Ultra" : res.tier === "pro" ? "Pro" : "Plus";
@@ -95,10 +150,14 @@ export default function ProSubscriptionView({
     a: "O Plano Base (Gratuito) oferece 10 chats IA/mês, 3 plantações, 2 animais e 3 fotos IA/mês. O Plano Plus (1,99€/mês) aumenta para 20 chats IA/mês, 5 plantações, 4 animais, 10 fotos IA/mês, resumo mensal encurtado e esquemas 2D de podas. O Plano Pro (2,99€/mês) oferece IA ilimitada, 8 plantações, 7 animais, 15 fotos IA/mês, resumo mensal detalhado e esquemas 3D e 2D. O Plano Ultra (3,99€/mês) oferece IA ilimitada, plantações infinitas, animais infinitos e fotos infinitas!"
   }, {
     q: "Como funciona a renovação mensal?",
-    a: "O pagamento é processado com total segurança através da Stripe. A mensalidade (1,99€, 2,99€ ou 3,99€) renova automaticamente mês a mês, sem taxas ocultas e sem fidelização."
+    a: isAndroidBilling
+      ? "O pagamento é processado com total segurança pela Google Play Store. A mensalidade renova automaticamente mês a mês, sem taxas ocultas e sem fidelização."
+      : "O pagamento é processado com total segurança através da Stripe. A mensalidade (1,99€, 2,99€ ou 3,99€) renova automaticamente mês a mês, sem taxas ocultas e sem fidelização."
   }, {
     q: "Posso cancelar quando quiser?",
-    a: "Sim! Não há qualquer período de fidelização. Podes cancelar a subscrição a qualquer momento diretamente pelo recibo de compra da Stripe com apenas 1 clique."
+    a: isAndroidBilling
+      ? "Sim! Não há fidelização. Podes cancelar ou gerir a subscrição a qualquer momento em Google Play → Pagamentos e subscrições."
+      : "Sim! Não há qualquer período de fidelização. Podes cancelar a subscrição a qualquer momento diretamente pelo recibo de compra da Stripe com apenas 1 clique."
   }, {
     q: "Posso utilizar a subscrição noutro telemóvel ou tablet?",
     a: "Com certeza! A tua subscrição fica associada à tua Conta Google. Basta iniciares sessão com a mesma conta Google no teu telemóvel, tablet ou computador, e o teu plano é sincronizado automaticamente."
@@ -152,7 +211,7 @@ export default function ProSubscriptionView({
 
           <div className="mt-4 flex items-center gap-2 text-xs text-emerald-100/80">
             <ShieldCheck className="w-4 h-4 text-emerald-200" />
-            <span>{i18nT("Processado com encriptação segura pela ")}<strong>{i18nT("Stripe")}</strong></span>
+            <span>{i18nT("Processado com encriptação segura pela ")}<strong>{isAndroidBilling ? i18nT("Google Play") : i18nT("Stripe")}</strong></span>
           </div>
         </div>
       </div>
@@ -168,7 +227,7 @@ export default function ProSubscriptionView({
             </div>
 
             <div className="mt-3">
-              <span className="text-3xl font-black text-stone-900">1,99€</span>
+              <span className="text-3xl font-black text-stone-900">{playPrices.plus?.priceString || "1,99€"}</span>
               <span className="text-xs text-stone-500 font-medium">{i18nT(" / mês")}</span>
             </div>
             <p className="text-xs text-stone-500 mt-1">{i18nT("Perfeito para quem tem uma horta familiar e animais domésticos.")}</p>
@@ -202,9 +261,8 @@ export default function ProSubscriptionView({
           </div>
 
           <div className="mt-6 pt-4 border-t border-stone-100">
-            {isPlus ? <div className="text-center py-2.5 text-xs font-bold text-emerald-700 bg-emerald-50 rounded-xl">{i18nT("✓ Plano Plus Ativo")}</div> : isPro || isUltra ? <div className="text-center py-2.5 text-xs font-medium text-stone-400 bg-stone-50 rounded-xl">{i18nT("Incluído no teu plano atual")}</div> : <button onClick={handleSubscribePlus} className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm py-2.5 px-4 rounded-xl shadow-md shadow-emerald-600/20 active:scale-95 transition-all">
-                <span>{i18nT("Subscrever Plus (1,99€)")}</span>
-                <ArrowRight className="w-4 h-4" />
+            {isPlus ? <div className="text-center py-2.5 text-xs font-bold text-emerald-700 bg-emerald-50 rounded-xl">{i18nT("✓ Plano Plus Ativo")}</div> : isPro || isUltra ? <div className="text-center py-2.5 text-xs font-medium text-stone-400 bg-stone-50 rounded-xl">{i18nT("Incluído no teu plano atual")}</div> : <button onClick={handleSubscribePlus} disabled={Boolean(purchasingTier)} className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold text-sm py-2.5 px-4 rounded-xl shadow-md shadow-emerald-600/20 active:scale-95 transition-all disabled:opacity-60">
+                {purchasingTier === "plus" ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>{i18nT("Subscrever Plus")} ({playPrices.plus?.priceString || "1,99€"})</span><ArrowRight className="w-4 h-4" /></>}
               </button>}
           </div>
         </div>
@@ -220,7 +278,7 @@ export default function ProSubscriptionView({
             </div>
 
             <div className="mt-3">
-              <span className="text-3xl font-black text-stone-900">2,99€</span>
+              <span className="text-3xl font-black text-stone-900">{playPrices.pro?.priceString || "2,99€"}</span>
               <span className="text-xs text-stone-500 font-medium">{i18nT(" / mês")}</span>
             </div>
             <p className="text-xs text-stone-600 mt-1">{i18nT("Capacidade alargada com IA ilimitada e esquemas 3D.")}</p>
@@ -254,9 +312,8 @@ export default function ProSubscriptionView({
           </div>
 
           <div className="mt-6 pt-4 border-t border-amber-100">
-            {isPro ? <div className="text-center py-2.5 text-xs font-bold text-amber-800 bg-amber-100 rounded-xl">{i18nT("✓ Plano Pro Ativo")}</div> : isUltra ? <div className="text-center py-2.5 text-xs font-medium text-stone-400 bg-stone-50 rounded-xl">{i18nT("Incluído no teu plano atual")}</div> : <button onClick={handleSubscribePro} className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-stone-950 font-black text-sm py-2.5 px-4 rounded-xl shadow-md shadow-amber-500/30 active:scale-95 transition-all">
-                <span>{isPlus ? i18nT("Upgrade Pro (2,99€)") : i18nT("Subscrever Pro (2,99€)")}</span>
-                <ArrowRight className="w-4 h-4" />
+            {isPro ? <div className="text-center py-2.5 text-xs font-bold text-amber-800 bg-amber-100 rounded-xl">{i18nT("✓ Plano Pro Ativo")}</div> : isUltra ? <div className="text-center py-2.5 text-xs font-medium text-stone-400 bg-stone-50 rounded-xl">{i18nT("Incluído no teu plano atual")}</div> : <button onClick={handleSubscribePro} disabled={Boolean(purchasingTier)} className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-stone-950 font-black text-sm py-2.5 px-4 rounded-xl shadow-md shadow-amber-500/30 active:scale-95 transition-all disabled:opacity-60">
+                {purchasingTier === "pro" ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>{isPlus ? i18nT("Upgrade Pro") : i18nT("Subscrever Pro")} ({playPrices.pro?.priceString || "2,99€"})</span><ArrowRight className="w-4 h-4" /></>}
               </button>}
           </div>
         </div>
@@ -272,7 +329,7 @@ export default function ProSubscriptionView({
             </div>
 
             <div className="mt-3">
-              <span className="text-3xl font-black text-purple-950">3,99€</span>
+              <span className="text-3xl font-black text-purple-950">{playPrices.ultra?.priceString || "3,99€"}</span>
               <span className="text-xs text-stone-500 font-medium">{i18nT(" / mês")}</span>
             </div>
             <p className="text-xs text-stone-600 mt-1">{i18nT("Sem quaisquer limites. Liberdade absoluta para qualquer exploração.")}</p>
@@ -306,9 +363,8 @@ export default function ProSubscriptionView({
           </div>
 
           <div className="mt-6 pt-4 border-t border-purple-100">
-            {isUltra ? <div className="text-center py-2.5 text-xs font-bold text-purple-800 bg-purple-100 rounded-xl">{i18nT("✓ Plano Ultra Ativo")}</div> : <button onClick={handleSubscribeUltra} className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-sm py-2.5 px-4 rounded-xl shadow-md shadow-purple-600/30 active:scale-95 transition-all">
-                <span>{isPaid ? i18nT("Upgrade Ultra (3,99€)") : i18nT("Subscrever Ultra (3,99€)")}</span>
-                <ArrowRight className="w-4 h-4" />
+            {isUltra ? <div className="text-center py-2.5 text-xs font-bold text-purple-800 bg-purple-100 rounded-xl">{i18nT("✓ Plano Ultra Ativo")}</div> : <button onClick={handleSubscribeUltra} disabled={Boolean(purchasingTier)} className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-sm py-2.5 px-4 rounded-xl shadow-md shadow-purple-600/30 active:scale-95 transition-all disabled:opacity-60">
+                {purchasingTier === "ultra" ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>{isPaid ? i18nT("Upgrade Ultra") : i18nT("Subscrever Ultra")} ({playPrices.ultra?.priceString || "3,99€"})</span><ArrowRight className="w-4 h-4" /></>}
               </button>}
           </div>
         </div>

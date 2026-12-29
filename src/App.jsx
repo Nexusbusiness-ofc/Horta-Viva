@@ -37,9 +37,14 @@ import Perfil from './pages/Perfil';
 import HortaVivaPro from './pages/HortaVivaPro';
 import SabedoriaAgricola from './pages/SabedoriaAgricola';
 import InstallPrompt from '@/components/pwa/InstallPrompt';
+import AutoUpdateBanner from '@/components/pwa/AutoUpdateBanner';
 import BottomNav from '@/components/navigation/BottomNav';
 import BackToTopButton from '@/components/navigation/BackToTopButton';
 import { isGoogleConnected, hasValidGoogleToken, autoSyncGoogleDrive } from '@/lib/googleSync';
+import { initAutoUpdater } from '@/lib/autoUpdater';
+import { isPlayBillingAvailable, syncPlayBillingEntitlements } from '@/lib/playBilling';
+import * as subscriptionModule from '@/lib/subscription';
+import { App as CapacitorApp } from '@capacitor/app';
 import { activateProSubscription, activatePlusSubscription, activateUltraSubscription } from '@/lib/subscription';
 import { useToast } from "@/components/ui/use-toast";
 
@@ -186,11 +191,43 @@ function RegionalAppShell() {
   const location = useLocation();
   useEffect(() => { document.documentElement.lang = preferences.language; }, [preferences.language]);
   const catalogKey = location.pathname.replace(/\/+$/, '') === '/definicoes' ? 'settings' : JSON.stringify([preferences.countryCode, preferences.region, preferences.latitude, preferences.longitude, preferences.climate, preferences.language, preferences.growingEnvironment, preferences.wetSeasonMonths, preferences.timeZone]);
-  return <RegionalSetupGate><WeatherProvider><MascotCareObserver /><AuthenticatedApp key={catalogKey} /><BottomNav /><BackToTopButton /><InstallPrompt /><Toaster /></WeatherProvider></RegionalSetupGate>;
+  return <RegionalSetupGate><WeatherProvider><MascotCareObserver /><AuthenticatedApp key={catalogKey} /><AutoUpdateBanner /><BottomNav /><BackToTopButton /><InstallPrompt /><Toaster /></WeatherProvider></RegionalSetupGate>;
 }
 
 function App() {
   const basename = (import.meta.env.BASE_URL || '/').replace(/\/$/, "") || "";
+
+  useEffect(() => {
+    const cleanupUpdater = initAutoUpdater();
+    if (isPlayBillingAvailable()) {
+      syncPlayBillingEntitlements(subscriptionModule).catch(() => {});
+    }
+    let listenerPromise;
+    try {
+      const isNative =
+        typeof window !== 'undefined' &&
+        typeof window.Capacitor?.isNativePlatform === 'function' &&
+        window.Capacitor.isNativePlatform();
+      if (isNative) {
+        listenerPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
+          const path = window.location.pathname.replace(/\/+$/, '') || '/';
+          if (canGoBack && path !== '/') {
+            window.history.back();
+          } else {
+            CapacitorApp.exitApp();
+          }
+        });
+      }
+    } catch {
+      // Ignorar fora de contexto nativo
+    }
+    return () => {
+      cleanupUpdater?.();
+      if (listenerPromise && typeof listenerPromise.then === 'function') {
+        listenerPromise.then((handle) => handle?.remove?.()).catch(() => {});
+      }
+    };
+  }, []);
 
   return (
     <QueryClientProvider client={queryClientInstance}>

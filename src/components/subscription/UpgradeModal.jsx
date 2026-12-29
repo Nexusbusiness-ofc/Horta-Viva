@@ -1,10 +1,11 @@
 import { useI18n } from "@/lib/I18nContext";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Sparkles, Check, ShieldCheck, ArrowRight, X, RefreshCw, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import GoogleIcon from "@/components/GoogleIcon";
 import { syncSubscriptionWithGoogleAccount } from "@/lib/googleSync";
-import { getCheckoutUrl, validateAndActivateSubscription, useSubscription, FREE_PLANTATIONS_LIMIT, FREE_ANIMALS_LIMIT, FREE_PHOTO_LIMIT, FREE_AI_LIMIT, PLUS_PLANTATIONS_LIMIT, PLUS_ANIMALS_LIMIT, PLUS_PHOTO_LIMIT, PLUS_AI_LIMIT, PRO_PLANTATIONS_LIMIT, PRO_ANIMALS_LIMIT, PRO_PHOTO_LIMIT } from "@/lib/subscription";
+import { getCheckoutUrl, validateAndActivateSubscription, activatePlusSubscription, activateProSubscription, activateUltraSubscription, useSubscription, FREE_PLANTATIONS_LIMIT, FREE_ANIMALS_LIMIT, FREE_PHOTO_LIMIT, FREE_AI_LIMIT, PLUS_PLANTATIONS_LIMIT, PLUS_ANIMALS_LIMIT, PLUS_PHOTO_LIMIT, PLUS_AI_LIMIT, PRO_PLANTATIONS_LIMIT, PRO_ANIMALS_LIMIT, PRO_PHOTO_LIMIT } from "@/lib/subscription";
+import { isPlayBillingAvailable, fetchPlaySubscriptions, purchasePlaySubscription, restorePlaySubscriptions } from "@/lib/playBilling";
 export default function UpgradeModal({
   isOpen,
   onClose,
@@ -21,22 +22,74 @@ export default function UpgradeModal({
   const [emailInput, setEmailInput] = useState("");
   const [restoreSuccess, setRestoreSuccess] = useState(false);
   const [syncingGoogle, setSyncingGoogle] = useState(false);
+  const [purchasing, setPurchasing] = useState(false);
+  const [playPrices, setPlayPrices] = useState({});
   const [restoreMessage, setRestoreMessage] = useState(null);
+  const isAndroidBilling = isPlayBillingAvailable();
   const {
     isPro,
     isPlus,
     isUltra,
     tier
   } = useSubscription();
+  useEffect(() => {
+    if (!isOpen || !isAndroidBilling) return;
+    fetchPlaySubscriptions().then(setPlayPrices).catch(() => {});
+  }, [isOpen, isAndroidBilling]);
   if (!isOpen) return null;
-  const handleSubscribe = () => {
-    const url = getCheckoutUrl(selectedPlan);
-    window.open(url, "_blank", "noopener,noreferrer");
+  const activateByTier = (targetTier, sessionId) => {
+    const details = { verified: true, source: "google_play", session_id: sessionId || `play_${Date.now()}`, tier: targetTier };
+    if (targetTier === "ultra") return activateUltraSubscription(details);
+    if (targetTier === "pro") return activateProSubscription(details);
+    return activatePlusSubscription(details);
+  };
+  const handleSubscribe = async () => {
+    if (!isAndroidBilling) {
+      const url = getCheckoutUrl(selectedPlan);
+      window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setPurchasing(true);
+    setRestoreMessage(null);
+    try {
+      const res = await purchasePlaySubscription(selectedPlan);
+      activateByTier(selectedPlan, res.orderId || res.purchaseToken);
+      onClose();
+    } catch (err) {
+      const msg = String(err?.message || err);
+      if (!msg.toLowerCase().includes("cancelada")) {
+        setRestoreMessage({ type: "error", text: msg });
+        setShowRestore(true);
+      }
+    } finally {
+      setPurchasing(false);
+    }
   };
   const handleGoogleRestore = async () => {
     setSyncingGoogle(true);
     setRestoreMessage(null);
     try {
+      if (isAndroidBilling) {
+        const playRes = await restorePlaySubscriptions();
+        if (playRes.success && playRes.restored && playRes.tier) {
+          activateByTier(playRes.tier, playRes.orderId || playRes.purchaseToken);
+          setRestoreSuccess(true);
+          const tierName = playRes.tier === "ultra" ? "Ultra" : playRes.tier === "pro" ? "Pro" : "Plus";
+          setRestoreMessage({
+            type: "success",
+            text: `Subscrição ${tierName} restaurada da Google Play!`
+          });
+          setTimeout(() => {
+            onClose();
+          }, 1400);
+          return;
+        }
+        setRestoreMessage({
+          type: "error",
+          text: "Nenhuma subscrição Google Play ativa encontrada nesta conta."
+        });
+        return;
+      }
       const res = await syncSubscriptionWithGoogleAccount(true);
       if (res.success && res.restored) {
         setRestoreSuccess(true);
@@ -329,16 +382,20 @@ export default function UpgradeModal({
                 <p className="text-[11px] text-purple-700 mt-0.5">{i18nT("Tens acesso ilimitado e infinito a todas as funcionalidades!")}</p>
               </div>
               <button onClick={onClose} className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold text-sm py-3.5 px-4 rounded-2xl shadow-md transition-all active:scale-[0.99]">{i18nT("Continuar a Usar a Horta")}</button>
-            </div> : <button onClick={handleSubscribe} className={`w-full flex items-center justify-center gap-2 font-bold text-sm sm:text-base py-3.5 px-4 rounded-2xl shadow-lg active:scale-[0.99] transition-all ${selectedPlan === "ultra" ? "bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-700 text-white shadow-purple-600/30 font-black" : selectedPlan === "plus" ? "bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-emerald-600/30" : "bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:to-yellow-600 text-stone-900 shadow-amber-500/30 font-black"}`}>
-              <span>
-                {selectedPlan === "ultra" ? i18nT("Subscrever Plano Ultra por 3,99€ / mês") : selectedPlan === "plus" ? i18nT("Subscrever Plano Plus por 1,99€ / mês") : i18nT("Subscrever Horta Viva Pro por 2,99€ / mês")}
+            </div> : <button onClick={handleSubscribe} disabled={purchasing} className={`w-full flex items-center justify-center gap-2 font-bold text-sm sm:text-base py-3.5 px-4 rounded-2xl shadow-lg active:scale-[0.99] transition-all disabled:opacity-60 ${selectedPlan === "ultra" ? "bg-gradient-to-r from-purple-600 via-indigo-600 to-purple-700 hover:from-purple-700 hover:to-indigo-700 text-white shadow-purple-600/30 font-black" : selectedPlan === "plus" ? "bg-gradient-to-r from-emerald-500 via-green-600 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white shadow-emerald-600/30" : "bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-600 hover:to-yellow-600 text-stone-900 shadow-amber-500/30 font-black"}`}>
+              {purchasing ? <Loader2 className="w-4 h-4 animate-spin" /> : <><span>
+                {selectedPlan === "ultra"
+                  ? `${i18nT("Subscrever Plano Ultra")} (${playPrices.ultra?.priceString || "3,99€"} / ${i18nT("mês")})`
+                  : selectedPlan === "plus"
+                    ? `${i18nT("Subscrever Plano Plus")} (${playPrices.plus?.priceString || "1,99€"} / ${i18nT("mês")})`
+                    : `${i18nT("Subscrever Horta Viva Pro")} (${playPrices.pro?.priceString || "2,99€"} / ${i18nT("mês")})`}
               </span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" /></>}
             </button>}
 
           <div className="flex items-center justify-center gap-2 text-[11px] text-stone-400">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>{i18nT("Sem fidelização · Pagamento 100% seguro via ")}<strong>{i18nT("Stripe")}</strong></span>
+            <span>{i18nT("Sem fidelização · Pagamento 100% seguro via ")}<strong>{isAndroidBilling ? i18nT("Google Play") : i18nT("Stripe")}</strong></span>
           </div>
 
           {/* Link para página detalhada de comparação */}

@@ -13,6 +13,7 @@ lerna-debug.log*
 
 node_modules
 dist
+dist-android
 dist-ssr
 *.local
 
@@ -30,3 +31,18 @@ dist-ssr
 .env
 .vite
 base44/.app.jsonc
+
+# Android / Google Play release keys & build outputs (nunca enviar chaves privadas para o Git)
+*.jks
+*.keystore
+*.aab
+*.apk
+android/keystore.properties
+android/keystore/
+android/.gradle/
+android/build/
+android/app/build/
+android/app/release/
+android/local.properties
+android/capacitor-cordova-android-plugins/
+release-builds/

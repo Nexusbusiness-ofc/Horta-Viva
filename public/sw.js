@@ -1,7 +1,7 @@
 // Service Worker da Horta Viva (PWA)
 // Permite instalação no smartphone, arranque instantâneo e acesso offline às fichas da horta.
 
-const CACHE_NAME = 'hortaviva-cache-v10-farm-market';
+const CACHE_NAME = 'hortaviva-cache-v11-ota';
 
 const CORE_ASSETS = [
   './',
@@ -47,7 +47,12 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   // Weather and account data manage their own freshness; never cache API replies.
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin || url.pathname.includes('/api/') || request.headers.has('Authorization')) return;
+  if (
+    url.origin !== self.location.origin ||
+    url.pathname.includes('/api/') ||
+    url.pathname.includes('/ota/') ||
+    request.headers.has('Authorization')
+  ) return;
 
   // Apenas métodos GET e protocolos http/https
   if (request.method !== 'GET' || !request.url.startsWith('http')) {

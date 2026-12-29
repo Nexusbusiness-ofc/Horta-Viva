@@ -1,18 +1,45 @@
 import { getRegionalAIContext } from "../lib/regionalClimate.js";
 
-const GEMINI_API_KEY =
-  import.meta.env?.VITE_GEMINI_API_KEY ||
-  (typeof window !== "undefined" ? localStorage.getItem("hortaviva_gemini_api_key") || "" : "");
+const GEMINI_KEY_STORAGE = "hortaviva_gemini_api_key";
 
-const GEMINI_MODELS = ["gemini-3.6-flash", "gemini-2.5-flash"];
+export function getGeminiApiKey() {
+  const envKey = (import.meta.env?.VITE_GEMINI_API_KEY || "").trim();
+  if (envKey) return envKey;
+  if (typeof window !== "undefined") {
+    return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+  }
+  return "";
+}
+
+export function setGeminiApiKey(key) {
+  if (typeof window === "undefined") return;
+  if (!key || !key.trim()) {
+    localStorage.removeItem(GEMINI_KEY_STORAGE);
+  } else {
+    localStorage.setItem(GEMINI_KEY_STORAGE, key.trim());
+  }
+}
+
+export function hasGeminiApiKey() {
+  return Boolean(getGeminiApiKey());
+}
+
+const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-function getApiUrl(model) {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+function getApiUrl(model, apiKey) {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 }
 
 async function generateContent(payload) {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    const err = new Error("Chave da API Google Gemini não configurada.");
+    err.code = "API_KEY_MISSING";
+    throw err;
+  }
+
   const regionalPayload = { ...payload, systemInstruction: { parts: [
     ...(payload.systemInstruction?.parts || []), { text: getRegionalAIContext() },
   ] } };
@@ -21,7 +48,7 @@ async function generateContent(payload) {
   for (const model of GEMINI_MODELS) {
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await fetch(getApiUrl(model), {
+        const response = await fetch(getApiUrl(model, apiKey), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(regionalPayload),
@@ -60,9 +87,38 @@ async function generateContent(payload) {
 }
 
 /**
- * Converte um ficheiro de imagem (File ou Blob) para uma string Base64 limpa
+ * Converte e otimiza um ficheiro de imagem (File ou Blob) para uma string Base64 limpa.
+ * Redimensiona imagens grandes (>1280px) para evitar excesso de memória em telemóveis.
  */
-export function fileToBase64(file) {
+export async function fileToBase64(file) {
+  if (typeof document !== "undefined" && typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const maxDim = 1280;
+      let width = bitmap.width;
+      let height = bitmap.height;
+      if (width > maxDim || height > maxDim) {
+        const ratio = Math.min(maxDim / width, maxDim / height);
+        width = Math.max(1, Math.round(width * ratio));
+        height = Math.max(1, Math.round(height * ratio));
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(bitmap, 0, 0, width, height);
+        bitmap.close?.();
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+        const comma = dataUrl.indexOf(",");
+        if (comma !== -1) return { base64: dataUrl.slice(comma + 1), mimeType: "image/jpeg" };
+      }
+      bitmap.close?.();
+    } catch {
+      // Fallback para FileReader
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -70,7 +126,7 @@ export function fileToBase64(file) {
         const result = reader.result;
         if (typeof result === "string") {
           const base64Data = result.includes(",") ? result.split(",")[1] : result;
-          resolve(base64Data);
+          resolve({ base64: base64Data, mimeType: file.type || "image/jpeg" });
         } else {
           reject(new Error("Formato de leitura de imagem inválido."));
         }
@@ -102,12 +158,15 @@ function cleanJsonText(raw) {
  * @param {object} [schema] Esquema JSON estrito para structured output
  */
 export async function identifyPlantWithGemini(file, prompt, schema) {
-  if (!GEMINI_API_KEY) {
-    throw new Error("Chave da API Google Gemini não configurada.");
+  if (!getGeminiApiKey()) {
+    const err = new Error("Chave da API Google Gemini não configurada.");
+    err.code = "API_KEY_MISSING";
+    throw err;
   }
 
-  const base64 = await fileToBase64(file);
-  const mimeType = file.type || "image/jpeg";
+  const encoded = await fileToBase64(file);
+  const base64 = typeof encoded === "string" ? encoded : encoded.base64;
+  const mimeType = (typeof encoded === "object" && encoded.mimeType) || file.type || "image/jpeg";
 
   const payload = {
     contents: [
@@ -146,8 +205,10 @@ export async function identifyPlantWithGemini(file, prompt, schema) {
  * @param {string} prompt Pergunta completa com contexto botânico
  */
 export async function askGeminiAgriculturalAI(prompt) {
-  if (!GEMINI_API_KEY) {
-    throw new Error("Chave da API Google Gemini não configurada.");
+  if (!getGeminiApiKey()) {
+    const err = new Error("Chave da API Google Gemini não configurada.");
+    err.code = "API_KEY_MISSING";
+    throw err;
   }
 
   const payload = {
@@ -175,11 +236,15 @@ export async function askGeminiAgriculturalAI(prompt) {
  * Consulta o Gemini sobre uma fotografia, mantendo a imagem no contexto visual.
  */
 export async function askGeminiAboutPhoto(file, prompt) {
-  if (!GEMINI_API_KEY) {
-    throw new Error("Chave da API Google Gemini não configurada.");
+  if (!getGeminiApiKey()) {
+    const err = new Error("Chave da API Google Gemini não configurada.");
+    err.code = "API_KEY_MISSING";
+    throw err;
   }
 
-  const base64 = await fileToBase64(file);
+  const encoded = await fileToBase64(file);
+  const base64 = typeof encoded === "string" ? encoded : encoded.base64;
+  const mimeType = (typeof encoded === "object" && encoded.mimeType) || file.type || "image/jpeg";
   const data = await generateContent({
     contents: [
       {
@@ -187,7 +252,7 @@ export async function askGeminiAboutPhoto(file, prompt) {
           { text: prompt },
           {
             inlineData: {
-              mimeType: file.type || "image/jpeg",
+              mimeType,
               data: base64,
             },
           },
@@ -249,8 +314,10 @@ const PODA_MONDA_SCHEMA = {
  * @param {"poda"|"monda"|"auto"} userPreference Preferência indicada pelo utilizador
  */
 export async function analyzePodaMondaWithGemini(file, userPreference = "auto") {
-  if (!GEMINI_API_KEY) {
-    throw new Error("Chave da API Google Gemini não configurada.");
+  if (!getGeminiApiKey()) {
+    const err = new Error("Chave da API Google Gemini não configurada.");
+    err.code = "API_KEY_MISSING";
+    throw err;
   }
 
   const preferenceText =

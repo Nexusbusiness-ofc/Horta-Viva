@@ -329,6 +329,7 @@ export function activatePlusSubscription(details = {}) {
     const isVerified =
       details.verified === true ||
       details.source === "stripe_checkout" ||
+      details.source === "google_play" ||
       details.source === "google_sync" ||
       details.source === "cloud_sync" ||
       Boolean(details.session_id);
@@ -379,6 +380,7 @@ export function activateUltraSubscription(details = {}) {
       isMaster ||
       details.verified === true ||
       details.source === "stripe_checkout" ||
+      details.source === "google_play" ||
       details.source === "google_sync" ||
       details.source === "cloud_sync" ||
       Boolean(details.session_id);
@@ -452,6 +454,7 @@ export function activateProSubscription(details = {}) {
     const isVerified =
       details.verified === true ||
       details.source === "stripe_checkout" ||
+      details.source === "google_play" ||
       details.source === "google_sync" ||
       details.source === "cloud_sync" ||
       Boolean(details.session_id);

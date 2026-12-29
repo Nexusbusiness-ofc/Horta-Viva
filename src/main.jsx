@@ -3,8 +3,13 @@ import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
 import '@/index.css'
 
-// Registar Service Worker para suporte PWA e instalação no smartphone
-if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+// Registar Service Worker para suporte PWA e instalação no smartphone (apenas na Web, não em app nativa Capacitor)
+const isNativeCapacitor =
+  typeof window !== 'undefined' &&
+  typeof window.Capacitor?.isNativePlatform === 'function' &&
+  window.Capacitor.isNativePlatform();
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && !isNativeCapacitor) {
   window.addEventListener('load', () => {
     // Caminho relativo para funcionar tanto no GitHub Pages (/Horta-Viva/) como em domínio próprio
     navigator.serviceWorker.register('./sw.js').then((registration) => {

@@ -127,8 +127,19 @@
     <!-- Web App Manifest -->
     <link rel="manifest" href="./manifest.json" />
     
-    <!-- Google AdSense -->
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2898806335291249" crossorigin="anonymous"></script>
+    <!-- Google AdSense (carregado apenas na Web, nunca dentro da app Android nativa) -->
+    <script>
+      (function () {
+        var isNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+        if (!isNative && location.protocol === 'https:' && location.hostname !== 'localhost') {
+          var s = document.createElement('script');
+          s.async = true;
+          s.crossOrigin = 'anonymous';
+          s.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2898806335291249';
+          document.head.appendChild(s);
+        }
+      })();
+    </script>
     <!-- Google Identity Services (GIS) para Sincronização Google Drive -->
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <title>Horta Viva — Guia de Cultivo, Horta Biológica e Identificador IA</title>

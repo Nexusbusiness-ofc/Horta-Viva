@@ -3,8 +3,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
-export default defineConfig(({ command }) => ({
-  base: command === 'serve' ? '/' : '/Horta-Viva/',
+export default defineConfig(({ command, mode }) => ({
+  base:
+    mode === 'android' || process.env.CAPACITOR_BUILD === 'true'
+      ? '/'
+      : command === 'serve'
+        ? '/'
+        : '/Horta-Viva/',
   plugins: [
     base44({
       // Support for legacy code that imports the base44 SDK with @/integrations, @/entities, etc.

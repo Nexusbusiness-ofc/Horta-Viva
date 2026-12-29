@@ -1,10 +1,11 @@
 import { useI18n } from "@/lib/I18nContext";
 import React, { useState, useRef, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, Camera, Loader2, Sparkles, Sun, Droplets, Sprout, Bug, Calendar, RotateCcw, X, BookOpen, Search, CheckCircle2, AlertTriangle, ShieldCheck, Scissors, ListChecks, MessageCircle, Send, PawPrint, Heart, Stethoscope, Wheat, Home as HomeIcon, ShieldAlert, Shield } from "lucide-react";
+import { ArrowLeft, Camera, Upload, Loader2, Sparkles, Sun, Droplets, Sprout, Bug, Calendar, RotateCcw, X, BookOpen, Search, CheckCircle2, AlertTriangle, ShieldCheck, Scissors, ListChecks, MessageCircle, Send, PawPrint, Heart, Stethoscope, Wheat, Home as HomeIcon, ShieldAlert, Shield, KeyRound, Cpu } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { findPlantInCatalog } from "@/lib/aiService";
-import { askGeminiAboutPhoto, identifyPlantWithGemini } from "@/api/geminiClient";
+import { askGeminiAboutPhoto, identifyPlantWithGemini, hasGeminiApiKey, getGeminiApiKey, setGeminiApiKey } from "@/api/geminiClient";
+import { identifyWithLocalAI, answerPhotoQuestionLocally } from "@/lib/localVisionAI";
 import { DEFAULT_PLANTS } from "@/lib/plantsData";
 import { base44 } from "@/api/base44Client";
 import { cachedList } from "@/lib/offlineCatalog";
@@ -215,6 +216,9 @@ export default function IdentificarPlanta() {
   const [catalogQuery, setCatalogQuery] = useState("");
   const [farmAnimals, setFarmAnimals] = useState([]);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [showKeyConfig, setShowKeyConfig] = useState(false);
+  const [geminiKeyInput, setGeminiKeyInput] = useState(() => getGeminiApiKey());
+  const [hasCloudKey, setHasCloudKey] = useState(() => hasGeminiApiKey());
   const {
     isUltra,
     isPro,
@@ -223,6 +227,7 @@ export default function IdentificarPlanta() {
     canIdentify
   } = useSubscription();
   const fileRef = useRef(null);
+  const cameraRef = useRef(null);
   const {
     toast
   } = useToast();
@@ -246,37 +251,53 @@ export default function IdentificarPlanta() {
     }
     setLoading(true);
     setResult(null);
+    let usedMode = "local";
     try {
-      const aiResult = await identifyPlantWithGemini(image, UNIVERSAL_IDENTIFICATION_PROMPT, SCHEMA);
+      let aiResult = null;
+      if (hasGeminiApiKey()) {
+        try {
+          aiResult = await identifyPlantWithGemini(image, UNIVERSAL_IDENTIFICATION_PROMPT, SCHEMA);
+          usedMode = "gemini";
+        } catch (geminiErr) {
+          console.warn("Gemini Vision indisponível, a usar IA visual local:", geminiErr);
+          aiResult = await identifyWithLocalAI(image, farmAnimals);
+          usedMode = "local_fallback";
+        }
+      } else {
+        aiResult = await identifyWithLocalAI(image, farmAnimals);
+        usedMode = "local";
+      }
+
       setResult(combineWithCatalog(aiResult, farmAnimals));
       if (!isUltra) {
         const updatedCount = incrementPhotoUsage();
+        const modeSuffix = usedMode === "gemini" ? " (Gemini IA)" : " (IA Local no Dispositivo)";
         if (isPro) {
           toast({
-            title: `Identificação por IA concluída (${updatedCount} de ${PRO_PHOTO_LIMIT} fotos este mês)`,
+            title: `Identificação concluída${modeSuffix} (${updatedCount}/${PRO_PHOTO_LIMIT})`,
             description: updatedCount >= PRO_PHOTO_LIMIT ? "Atingiste o teu limite de 15 fotos deste mês no Plano Pro. Para fotos infinitas, podes atualizar para o Horta Viva Ultra!" : `Ficha gerada com sucesso! Ainda tens ${Math.max(0, PRO_PHOTO_LIMIT - updatedCount)} foto(s) com IA este mês.`
           });
         } else if (isPlus) {
           toast({
-            title: `Identificação por IA concluída (${updatedCount} de ${PLUS_PHOTO_LIMIT} fotos este mês)`,
+            title: `Identificação concluída${modeSuffix} (${updatedCount}/${PLUS_PHOTO_LIMIT})`,
             description: updatedCount >= PLUS_PHOTO_LIMIT ? "Atingiste o teu limite de 10 fotos deste mês no Plano Plus. Para mais fotos, podes atualizar para o Horta Viva Pro ou Ultra!" : `Ficha gerada com sucesso! Ainda tens ${Math.max(0, PLUS_PHOTO_LIMIT - updatedCount)} foto(s) com IA este mês.`
           });
         } else {
           toast({
-            title: `Identificação por IA concluída (${updatedCount} de ${FREE_PHOTO_LIMIT} fotos gratuitas este mês)`,
+            title: `Identificação concluída${modeSuffix} (${updatedCount}/${FREE_PHOTO_LIMIT})`,
             description: updatedCount >= FREE_PHOTO_LIMIT ? "Atingiste as tuas 3 fotos gratuitas deste mês! Escolhe o Plano Plus (1,99€), Pro (2,99€) ou Ultra (3,99€) para continuares." : `Ficha gerada com sucesso! Ainda tens ${Math.max(0, FREE_PHOTO_LIMIT - updatedCount)} foto(s) gratuita(s) este mês.`
           });
         }
       } else {
         toast({
           title: "Identificação por IA concluída ⭐",
-          description: "Ficha gerada com sucesso com o Plano Ultra (fotos infinitas)."
+          description: usedMode === "gemini" ? "Ficha gerada com sucesso com Google Gemini." : "Ficha gerada com IA Local no Dispositivo."
         });
       }
     } catch (err) {
       toast({
         variant: "destructive",
-        title: "Não foi possível identificar com a IA",
+        title: "Não foi possível identificar a foto",
         description: String(err?.message || err)
       });
     } finally {
@@ -330,6 +351,20 @@ export default function IdentificarPlanta() {
     setPreview(null);
     setResult(null);
     if (fileRef.current) fileRef.current.value = "";
+    if (cameraRef.current) cameraRef.current.value = "";
+  };
+  const handleSaveGeminiKey = (e) => {
+    e.preventDefault();
+    setGeminiApiKey(geminiKeyInput);
+    const active = hasGeminiApiKey();
+    setHasCloudKey(active);
+    setShowKeyConfig(false);
+    toast({
+      title: active ? "Chave Gemini guardada ✅" : "Chave Gemini removida",
+      description: active
+        ? "O Identificador usará o Google Gemini Vision com fallback para a IA local."
+        : "O Identificador continuará a funcionar normalmente com a IA visual local offline."
+    });
   };
   const confidenceColor = c => c === "alta" ? "bg-green-100 text-green-700 border border-green-200" : c === "média" ? "bg-amber-100 text-amber-700 border border-amber-200" : "bg-red-100 text-red-700 border border-red-200";
   const filteredCatalogPlants = DEFAULT_PLANTS.filter(p => !catalogQuery.trim() || p.name.toLowerCase().includes(catalogQuery.toLowerCase()) || (p.category || "").toLowerCase().includes(catalogQuery.toLowerCase()));
@@ -406,27 +441,88 @@ export default function IdentificarPlanta() {
             </div>
           </div>}
 
-        {/* Upload / captura */}
-        {!preview && <label className="block cursor-pointer">
-            <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={handleFile} className="hidden" />
-            <div className="bg-white rounded-3xl border-2 border-dashed border-cyan-200 hover:border-cyan-400 transition-colors py-12 px-6 text-center shadow-sm">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center mx-auto mb-4 shadow-inner">
-                <Camera className="w-8 h-8 text-teal-600" />
-              </div>
-              <h2 className="text-lg font-bold text-stone-800 mb-1">{i18nT("Tira ou carrega uma foto")}</h2>
-              <p className="text-xs sm:text-sm text-stone-500 mb-4 max-w-md mx-auto">{i18nT("Fotografa uma planta, legume, folha, fruto ")}<strong>{i18nT("OU um animal da quinta")}</strong>{i18nT(". A IA deteta automaticamente se é planta ou animal e apresenta diagnóstico, características e doenças/pragas.")}</p>
-              
-              {/* Badges do que a IA reconhece */}
-              <div className="flex items-center justify-center gap-2 flex-wrap mb-5">
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">{i18nT("🌱 Plantas & Culturas")}</span>
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-800 border border-orange-200">{i18nT("🐾 Animais da Quinta")}</span>
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200">{i18nT("🐛 Doenças & Pragas")}</span>
-              </div>
-
-              <span className="inline-flex items-center gap-2 bg-gradient-to-r from-cyan-500 via-teal-600 to-teal-700 text-white text-sm font-semibold px-6 py-3 rounded-xl shadow-md shadow-teal-200/50 hover:shadow-lg transition-all active:scale-95">
-                <Camera className="w-5 h-5" />{i18nT(" Abrir câmara ou galeria")}</span>
+        {/* Barra de Estado do Motor de IA + Configuração Opcional de Chave Gemini */}
+        <div className="bg-white/90 rounded-2xl border border-teal-200/70 px-4 py-2.5 shadow-2xs space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 text-xs">
+              <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <Cpu className="w-3.5 h-3.5" />
+              </span>
+              <span className="font-bold text-stone-700">
+                {hasCloudKey
+                  ? i18nT("Motor ativo: Google Gemini Vision + IA Local Offline ✅")
+                  : i18nT("Motor ativo: IA Visual no Dispositivo (Funciona sem internet) ✅")}
+              </span>
             </div>
-          </label>}
+            <button
+              type="button"
+              onClick={() => setShowKeyConfig(prev => !prev)}
+              className="text-[11px] font-bold text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200/70 transition-colors"
+            >
+              <KeyRound className="w-3 h-3" />
+              <span>{hasCloudKey ? i18nT("Gerir chave Gemini") : i18nT("Modo Gemini Avançado (opcional)")}</span>
+            </button>
+          </div>
+          {showKeyConfig && (
+            <form onSubmit={handleSaveGeminiKey} className="pt-2 border-t border-stone-100 flex flex-col sm:flex-row gap-2">
+              <input
+                type="password"
+                value={geminiKeyInput}
+                onChange={e => setGeminiKeyInput(e.target.value)}
+                placeholder={i18nT("Cola aqui a tua chave Gemini (opcional, AIza...)...")}
+                className="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-700 outline-none focus:border-teal-400"
+              />
+              <div className="flex gap-2">
+                <button type="submit" className="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">
+                  {i18nT("Guardar")}
+                </button>
+                {hasCloudKey && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setGeminiKeyInput("");
+                      setGeminiApiKey("");
+                      setHasCloudKey(false);
+                      setShowKeyConfig(false);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-600 text-xs font-bold"
+                  >
+                    {i18nT("Limpar")}
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Upload / captura */}
+        {!preview && <div className="bg-white rounded-3xl border-2 border-dashed border-cyan-200 hover:border-cyan-400 transition-colors py-10 px-6 text-center shadow-sm">
+            <input ref={cameraRef} type="file" accept="image/*" capture="environment" onChange={handleFile} className="hidden" />
+            <input ref={fileRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-cyan-100 to-teal-100 flex items-center justify-center mx-auto mb-4 shadow-inner">
+              <Camera className="w-8 h-8 text-teal-600" />
+            </div>
+            <h2 className="text-lg font-bold text-stone-800 mb-1">{i18nT("Tira ou carrega uma foto")}</h2>
+            <p className="text-xs sm:text-sm text-stone-500 mb-4 max-w-md mx-auto">{i18nT("Fotografa uma planta, legume, folha, fruto ")}<strong>{i18nT("OU um animal da quinta")}</strong>{i18nT(". A IA deteta automaticamente se é planta ou animal e apresenta diagnóstico, características e doenças/pragas.")}</p>
+            
+            {/* Badges do que a IA reconhece */}
+            <div className="flex items-center justify-center gap-2 flex-wrap mb-5">
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">{i18nT("🌱 Plantas & Culturas")}</span>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-orange-50 text-orange-800 border border-orange-200">{i18nT("🐾 Animais da Quinta")}</span>
+              <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200">{i18nT("🐛 Doenças & Pragas")}</span>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto">
+              <button type="button" onClick={() => cameraRef.current?.click()} className="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 via-teal-600 to-teal-700 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-md shadow-teal-200/50 hover:shadow-lg transition-all active:scale-95">
+                <Camera className="w-5 h-5" />
+                <span>{i18nT("Tirar Foto")}</span>
+              </button>
+              <button type="button" onClick={() => fileRef.current?.click()} className="w-full sm:w-auto flex-1 inline-flex items-center justify-center gap-2 bg-stone-50 hover:bg-teal-50 text-stone-800 border border-stone-200 hover:border-teal-300 text-sm font-semibold px-5 py-3 rounded-xl shadow-xs transition-all active:scale-95">
+                <Upload className="w-5 h-5 text-teal-600" />
+                <span>{i18nT("Escolher da Galeria")}</span>
+              </button>
+            </div>
+          </div>}
 
         {/* Pré-visualização + ação */}
         {preview && <div className="bg-white rounded-3xl border border-stone-200/80 overflow-hidden shadow-sm">
@@ -914,7 +1010,16 @@ Conversa:
 ${recentConversation}
 
 Usa sempre a fotografia como contexto. Distingue o que é visível do que exige confirmação no local. Para a plantação, indica passos concretos e seguros sobre rega, tratamento, colheita, solo ou manutenção quando a pergunta o justificar.`;
-      const answer = await askGeminiAboutPhoto(image, systemPrompt);
+      let answer = "";
+      if (hasGeminiApiKey()) {
+        try {
+          answer = await askGeminiAboutPhoto(image, systemPrompt);
+        } catch {
+          answer = answerPhotoQuestionLocally(trimmed, result);
+        }
+      } else {
+        answer = answerPhotoQuestionLocally(trimmed, result);
+      }
       setMessages(current => [...current, {
         role: "assistant",
         text: answer
@@ -923,7 +1028,7 @@ Usa sempre a fotografia como contexto. Distingue o que é visível do que exige 
     } catch (error) {
       setMessages(current => [...current, {
         role: "assistant",
-        text: `Não consegui responder sobre esta foto agora. ${String(error?.message || error)}`
+        text: answerPhotoQuestionLocally(trimmed, result)
       }]);
     } finally {
       setLoading(false);

@@ -35,8 +35,13 @@ jobs:
       - name: Instalar dependências
         run: npm install
 
-      - name: Compilar projeto Vite
+      - name: Compilar projeto Vite (Web / GitHub Pages)
         run: npm run build
+        env:
+          VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
+
+      - name: Gerar manifesto de atualização automática OTA para Android
+        run: npm run build:ota
         env:
           VITE_GEMINI_API_KEY: ${{ secrets.VITE_GEMINI_API_KEY }}
 

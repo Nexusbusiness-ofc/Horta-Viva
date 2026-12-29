@@ -45,7 +45,7 @@ export async function callGemini({
   prompt,
   fileUrls = [],
   responseJsonSchema = null,
-  model = "gemini-3.6-flash",
+  model = "gemini-2.5-flash",
 }) {
   const apiKey = getStoredGeminiKey();
   if (!apiKey) {
@@ -79,8 +79,8 @@ export async function callGemini({
     };
   }
 
-  // Tentar primeiro gemini-3.6-flash
-  const modelsToTry = [model, "gemini-3.6-flash"];
+  // Tentar gemini-2.5-flash e fallback para gemini-2.0-flash
+  const modelsToTry = [model, "gemini-2.5-flash", "gemini-2.0-flash"];
   const uniqueModels = [...new Set(modelsToTry)];
 
   let lastError = null;

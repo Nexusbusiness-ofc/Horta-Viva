@@ -21,8 +21,15 @@ export function usePWAInstall() {
   const [isStandalone, setIsStandalone] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   useEffect(() => {
-    // Verificar se já está a correr como app instalada
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || window.matchMedia("(display-mode: window-controls-overlay)").matches || window.navigator.standalone === true;
+    // Verificar se já está a correr como app instalada (PWA ou app nativa Android/iOS via Capacitor)
+    const isNativeApp =
+      typeof window.Capacitor?.isNativePlatform === "function" &&
+      window.Capacitor.isNativePlatform();
+    const standalone =
+      isNativeApp ||
+      window.matchMedia("(display-mode: standalone)").matches ||
+      window.matchMedia("(display-mode: window-controls-overlay)").matches ||
+      window.navigator.standalone === true;
     setIsStandalone(standalone);
 
     // Deteção de iOS (Safari)

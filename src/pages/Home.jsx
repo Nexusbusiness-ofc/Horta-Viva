@@ -239,20 +239,21 @@ export default function Home() {
       {/* Conteúdo Principal */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-28 space-y-5">
         {/* Alternador Rápido no Topo: Catálogo de Alimentos vs. Painel Geral da Quinta */}
-        <div className="flex items-center justify-between gap-2 bg-white/95 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl sm:rounded-3xl border border-emerald-900/10 shadow-sm max-w-lg mx-auto">
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl sm:rounded-3xl border border-emerald-900/10 shadow-sm max-w-lg mx-auto overflow-hidden">
           <button
             type="button"
             onClick={() => setActiveHomeTab("catalogo")}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
+            className={`min-w-0 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
               activeHomeTab === "catalogo"
                 ? "bg-gradient-to-r from-emerald-700 via-green-700 to-teal-800 text-white shadow-md shadow-emerald-900/20"
                 : "text-stone-600 hover:text-emerald-800 hover:bg-emerald-50/50"
             }`}
           >
             <Emoji3D emoji="🌱" size="sm" />
-            <span className="truncate">{t("Catálogo de Culturas")}</span>
+            <span className="truncate sm:hidden">{t("Catálogo")}</span>
+            <span className="truncate hidden sm:inline">{t("Catálogo de Culturas")}</span>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+              className={`shrink-0 text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-black ${
                 activeHomeTab === "catalogo"
                   ? "bg-white/20 text-white"
                   : "bg-emerald-100 text-emerald-800"
@@ -265,16 +266,17 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setActiveHomeTab("painel")}
-            className={`flex-1 flex items-center justify-center gap-2 py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
+            className={`min-w-0 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
               activeHomeTab === "painel"
                 ? "bg-gradient-to-r from-emerald-700 via-green-700 to-teal-800 text-white shadow-md shadow-emerald-900/20"
                 : "text-stone-600 hover:text-emerald-800 hover:bg-emerald-50/50"
             }`}
           >
             <Emoji3D emoji="🏡" size="sm" />
-            <span className="truncate">{t("Painel & Resumo")}</span>
+            <span className="truncate sm:hidden">{t("Painel")}</span>
+            <span className="truncate hidden sm:inline">{t("Painel & Resumo")}</span>
             <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-black ${
+              className={`shrink-0 text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-black ${
                 activeHomeTab === "painel"
                   ? "bg-white/20 text-white"
                   : "bg-amber-100 text-amber-900"

@@ -1,7 +1,7 @@
 import { useI18n, CatalogLanguageNote } from "@/lib/I18nContext";
 import { translatedMonth } from "@/lib/i18n";
 import RegionalCalendarNotice from "@/components/regional/RegionalCalendarNotice";
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Sun, Droplets, Sprout, Calendar, Package, Shovel, Heart, ClipboardList, PlusCircle, Ruler, RefreshCw, Sparkles } from "lucide-react";
 import PlantCareCalendar from "@/components/plant/PlantCareCalendar";
@@ -60,6 +60,15 @@ export default function PlantDetail({
   const [showCuras, setShowCuras] = useState(false);
   const [bedLength, setBedLength] = useState(2.5);
   const [bedWidth, setBedWidth] = useState(1.2);
+
+  useEffect(() => {
+    if (!plant) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [plant]);
 
   if (!plant) return null;
   const color = plant.color || "#16a34a";
@@ -130,12 +139,14 @@ export default function PlantDetail({
   ];
 
   return (
+    <>
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
-        className="bg-gradient-to-br from-white to-emerald-50/30 w-full sm:max-w-xl sm:rounded-3xl rounded-t-3xl max-h-[92vh] overflow-y-auto shadow-2xl animate-in slide-in-from-bottom duration-300"
+        className="bg-gradient-to-br from-white to-emerald-50/30 w-full sm:max-w-xl sm:rounded-3xl rounded-t-3xl max-h-[92dvh] overflow-y-auto overscroll-contain shadow-2xl animate-in slide-in-from-bottom duration-300"
+        style={{ WebkitOverflowScrolling: "touch" }}
         onClick={e => e.stopPropagation()}
       >
         {/* Header com imagem da planta */}
@@ -452,8 +463,9 @@ export default function PlantDetail({
           </div>
         </div>
       </div>
-
-      {showCuras && <PlantCareCalendar plant={plant} onClose={() => setShowCuras(false)} />}
     </div>
+
+    {showCuras && <PlantCareCalendar plant={plant} onClose={() => setShowCuras(false)} />}
+    </>
   );
 }
