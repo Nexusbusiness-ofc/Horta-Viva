@@ -1,4 +1,7 @@
+import { registerPlugin } from "@capacitor/core";
 import { exportFarmData, importFarmData, mergeFarmData, localAuth, prepareGoogleAccountState, preserveCurrentGoogleAccount } from "./localStorageStore.js";
+
+const NativeGoogleAuth = registerPlugin("NativeGoogleAuth");
 
 const STORAGE_KEYS = {
   CLIENT_ID: "hortaviva_google_client_id",
@@ -36,9 +39,11 @@ function isNativeAndroid() {
   }
 }
 
-async function getNativeGoogleAuthPlugin() {
-  const { registerPlugin } = await import("@capacitor/core");
-  return registerPlugin("NativeGoogleAuth");
+function getNativeGoogleAuthPlugin() {
+  if (typeof window !== "undefined" && window.Capacitor?.Plugins?.NativeGoogleAuth) {
+    return window.Capacitor.Plugins.NativeGoogleAuth;
+  }
+  return NativeGoogleAuth;
 }
 
 let tokenClientInstance = null;
@@ -273,13 +278,15 @@ export async function connectGoogleDrive(options = {}) {
   const promptMode = options.prompt !== undefined ? options.prompt : "select_account";
   const loginHint = options.login_hint || getGoogleUser()?.email || undefined;
 
-  // No Android nativo, usa Google Play Services AuthorizationClient (em total conformidade com a política OAuth 2.0 da Google)
+  // No Android nativo, usa seletor nativo de contas + Google Play Services AuthorizationClient (OAuth 2.0 oficial)
   if (isNativeAndroid()) {
     try {
-      const NativeGoogleAuth = await getNativeGoogleAuthPlugin();
-      const authRes = await NativeGoogleAuth.authorize({
+      const nativePlugin = getNativeGoogleAuthPlugin();
+      const allowResolution = promptMode !== "";
+      const authRes = await nativePlugin.authorize({
         scopes: SCOPES_LIST,
-        allowResolution: promptMode !== "",
+        allowResolution,
+        selectAccount: allowResolution && promptMode === "select_account",
         loginHint: loginHint || null,
       });
       const granted = Array.isArray(authRes?.grantedScopes) && authRes.grantedScopes.length > 0
@@ -291,8 +298,9 @@ export async function connectGoogleDrive(options = {}) {
         scope: granted,
       });
     } catch (err) {
-      notifySyncState("error", err?.message || "Autorização Google cancelada");
-      throw new Error(err?.message || "Não foi possível iniciar sessão com a Google.");
+      const message = err?.message || String(err || "Não foi possível iniciar sessão com a Google.");
+      notifySyncState("error", message);
+      throw new Error(message);
     }
   }
 
@@ -336,9 +344,9 @@ export function disconnectGoogleDrive() {
   const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN);
   if (isNativeAndroid()) {
     if (token) {
-      getNativeGoogleAuthPlugin()
-        .then((plugin) => plugin.revokeAccess({ token }))
-        .catch(() => {});
+      try {
+        Promise.resolve(getNativeGoogleAuthPlugin().revokeAccess({ token })).catch(() => {});
+      } catch {}
     }
   } else if (token && window.google?.accounts?.oauth2?.revoke) {
     try {

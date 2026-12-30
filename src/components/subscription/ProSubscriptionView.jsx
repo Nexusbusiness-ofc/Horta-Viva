@@ -79,28 +79,38 @@ export default function ProSubscriptionView({
   const handleSubscribeUltra = () => handlePlanPurchase("ultra");
   const handleSubscribePro = () => handlePlanPurchase("pro");
   const handleSubscribePlus = () => handlePlanPurchase("plus");
+  const handlePlayRestore = async () => {
+    setRestoring(true);
+    try {
+      const playRes = await restorePlaySubscriptions();
+      if (playRes.success && playRes.restored && playRes.tier) {
+        activateByTier(playRes.tier, playRes.orderId || playRes.purchaseToken);
+        const tierName = playRes.tier === "ultra" ? "Ultra" : playRes.tier === "pro" ? "Pro" : "Plus";
+        toast({
+          title: `🎉 Subscrição ${tierName} Restaurada!`,
+          description: "A tua subscrição Google Play foi restaurada neste dispositivo."
+        });
+        if (onSubscribed) onSubscribed();
+        return;
+      }
+      toast({
+        variant: "destructive",
+        title: "Nenhuma subscrição ativa",
+        description: "Não foi encontrada nenhuma subscrição Google Play ativa nesta conta."
+      });
+    } catch (err) {
+      toast({
+        variant: "destructive",
+        title: "Erro ao restaurar da Google Play",
+        description: err?.message || String(err)
+      });
+    } finally {
+      setRestoring(false);
+    }
+  };
   const handleGoogleSyncRestore = async () => {
     setRestoring(true);
     try {
-      if (isAndroidBilling) {
-        const playRes = await restorePlaySubscriptions();
-        if (playRes.success && playRes.restored && playRes.tier) {
-          activateByTier(playRes.tier, playRes.orderId || playRes.purchaseToken);
-          const tierName = playRes.tier === "ultra" ? "Ultra" : playRes.tier === "pro" ? "Pro" : "Plus";
-          toast({
-            title: `🎉 Subscrição ${tierName} Restaurada!`,
-            description: "A tua subscrição Google Play foi restaurada neste dispositivo."
-          });
-          if (onSubscribed) onSubscribed();
-          return;
-        }
-        toast({
-          variant: "destructive",
-          title: "Nenhuma subscrição ativa",
-          description: "Não foi encontrada nenhuma subscrição Google Play ativa nesta conta."
-        });
-        return;
-      }
       const res = await syncSubscriptionWithGoogleAccount(true);
       if (res.success && res.restored) {
         const tierName = res.tier === "ultra" ? "Ultra" : res.tier === "pro" ? "Pro" : "Plus";
@@ -109,6 +119,12 @@ export default function ProSubscriptionView({
           description: `A tua subscrição foi restaurada com sucesso através da Conta Google (${res.email}).`
         });
         if (onSubscribed) onSubscribed();
+      } else if (res.error) {
+        toast({
+          variant: "destructive",
+          title: "Não foi possível sincronizar com a Google",
+          description: res.error
+        });
       } else {
         toast({
           variant: "destructive",
@@ -530,6 +546,11 @@ export default function ProSubscriptionView({
         </div>
 
         <p className="text-xs text-stone-600 leading-relaxed">{i18nT("A tua subscrição Pro ou Plus fica vinculada à tua ")}<strong>{i18nT("Conta Google")}</strong>{i18nT(". Sempre que iniciares sessão com a mesma conta Google noutro dispositivo, o teu plano é sincronizado e ativado de imediato sem teres de pagar novamente.")}</p>
+
+        {isAndroidBilling && <button type="button" onClick={handlePlayRestore} disabled={restoring} className="w-full inline-flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl border border-emerald-200 transition-all active:scale-95 disabled:opacity-50">
+            <RefreshCw className={`w-4 h-4 ${restoring ? "animate-spin" : ""}`} />
+            <span>{i18nT("Restaurar Compras Google Play")}</span>
+          </button>}
 
         {isGoogleConnected() ? <div className="bg-white p-3.5 rounded-2xl border border-emerald-200/80 space-y-2">
             <div className="flex items-center justify-between text-xs">

@@ -65,31 +65,41 @@ export default function UpgradeModal({
       setPurchasing(false);
     }
   };
+  const handlePlayRestore = async () => {
+    setSyncingGoogle(true);
+    setRestoreMessage(null);
+    try {
+      const playRes = await restorePlaySubscriptions();
+      if (playRes.success && playRes.restored && playRes.tier) {
+        activateByTier(playRes.tier, playRes.orderId || playRes.purchaseToken);
+        setRestoreSuccess(true);
+        const tierName = playRes.tier === "ultra" ? "Ultra" : playRes.tier === "pro" ? "Pro" : "Plus";
+        setRestoreMessage({
+          type: "success",
+          text: `Subscrição ${tierName} restaurada da Google Play!`
+        });
+        setTimeout(() => {
+          onClose();
+        }, 1400);
+        return;
+      }
+      setRestoreMessage({
+        type: "error",
+        text: "Nenhuma subscrição Google Play ativa encontrada nesta conta."
+      });
+    } catch (err) {
+      setRestoreMessage({
+        type: "error",
+        text: err?.message || "Erro ao restaurar da Google Play."
+      });
+    } finally {
+      setSyncingGoogle(false);
+    }
+  };
   const handleGoogleRestore = async () => {
     setSyncingGoogle(true);
     setRestoreMessage(null);
     try {
-      if (isAndroidBilling) {
-        const playRes = await restorePlaySubscriptions();
-        if (playRes.success && playRes.restored && playRes.tier) {
-          activateByTier(playRes.tier, playRes.orderId || playRes.purchaseToken);
-          setRestoreSuccess(true);
-          const tierName = playRes.tier === "ultra" ? "Ultra" : playRes.tier === "pro" ? "Pro" : "Plus";
-          setRestoreMessage({
-            type: "success",
-            text: `Subscrição ${tierName} restaurada da Google Play!`
-          });
-          setTimeout(() => {
-            onClose();
-          }, 1400);
-          return;
-        }
-        setRestoreMessage({
-          type: "error",
-          text: "Nenhuma subscrição Google Play ativa encontrada nesta conta."
-        });
-        return;
-      }
       const res = await syncSubscriptionWithGoogleAccount(true);
       if (res.success && res.restored) {
         setRestoreSuccess(true);
@@ -101,6 +111,11 @@ export default function UpgradeModal({
         setTimeout(() => {
           onClose();
         }, 1600);
+      } else if (res.error) {
+        setRestoreMessage({
+          type: "error",
+          text: res.error
+        });
       } else {
         setRestoreMessage({
           type: "error",
@@ -430,6 +445,11 @@ export default function UpgradeModal({
                   </h4>
                   <p className="text-[11px] text-stone-500 mt-0.5 leading-relaxed">{i18nT("A tua subscrição fica guardada na tua Conta Google. Ao sincronizares, o teu plano Pro é ativado automaticamente neste dispositivo.")}</p>
                 </div>
+
+                {isAndroidBilling && <button type="button" onClick={handlePlayRestore} disabled={syncingGoogle} className="w-full flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold text-xs py-2 px-3 rounded-xl border border-emerald-200 transition-all disabled:opacity-60">
+                    <RefreshCw className={`w-3.5 h-3.5 ${syncingGoogle ? "animate-spin" : ""}`} />
+                    <span>{i18nT("Restaurar Compras Google Play")}</span>
+                  </button>}
 
                 <button type="button" onClick={handleGoogleRestore} disabled={syncingGoogle} className="w-full flex items-center justify-center gap-2 bg-white hover:bg-stone-100 text-stone-800 font-bold text-xs py-2.5 px-3 rounded-xl border border-stone-200 shadow-2xs transition-all disabled:opacity-60">
                   {syncingGoogle ? <>

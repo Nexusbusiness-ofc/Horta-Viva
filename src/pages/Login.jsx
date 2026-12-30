@@ -91,8 +91,10 @@ export default function Login() {
           <Link to="/register" className="text-emerald-700 font-medium hover:underline">{i18nT("Criar uma conta")}</Link>
         </>}>
       <div className="space-y-3 mb-6">
-        <Button variant="outline" className="w-full h-12 text-sm font-medium border-stone-200 hover:bg-stone-50" onClick={handleGoogle}>
-          <GoogleIcon className="w-5 h-5 mr-2" />{i18nT("Continuar com o Google")}</Button>
+        <Button type="button" variant="outline" disabled={loading} className="w-full h-12 text-sm font-medium border-stone-200 hover:bg-stone-50" onClick={handleGoogle}>
+          {loading ? <Loader2 className="w-5 h-5 mr-2 animate-spin text-emerald-600" /> : <GoogleIcon className="w-5 h-5 mr-2" />}
+          {loading ? i18nT("A abrir contas Google...") : i18nT("Continuar com o Google")}
+        </Button>
 
         <Button type="button" variant="secondary" className="w-full h-12 text-sm font-semibold bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200 transition-colors shadow-sm" onClick={handleGuest}>
           <Sprout className="w-4 h-4 mr-2 text-emerald-600" />{i18nT("Entrar em Modo Local (Minha Quinta)")}</Button>
