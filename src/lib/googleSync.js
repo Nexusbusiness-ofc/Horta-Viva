@@ -23,6 +23,11 @@ const SCOPES_LIST = [
   "https://www.googleapis.com/auth/userinfo.email",
   "openid",
 ];
+const NATIVE_ANDROID_SCOPES = [
+  "https://www.googleapis.com/auth/drive.appdata",
+  "https://www.googleapis.com/auth/userinfo.profile",
+  "https://www.googleapis.com/auth/userinfo.email",
+];
 const SCOPES = SCOPES_LIST.join(" ");
 
 function isNativeAndroid() {
@@ -284,7 +289,7 @@ export async function connectGoogleDrive(options = {}) {
       const nativePlugin = getNativeGoogleAuthPlugin();
       const allowResolution = promptMode !== "";
       const authRes = await nativePlugin.authorize({
-        scopes: SCOPES_LIST,
+        scopes: NATIVE_ANDROID_SCOPES,
         allowResolution,
         selectAccount: allowResolution && promptMode === "select_account",
         loginHint: loginHint || null,
