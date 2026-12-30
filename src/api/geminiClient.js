@@ -37,11 +37,12 @@ export function isUsingCustomGeminiKey() {
   return Boolean(typeof window !== "undefined" && (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim());
 }
 
-// Apenas modelos ativos na API Gemini (gemini-2.5-flash e gemini-2.0-flash foram descontinuados)
-// gemini-flash-latest mapeia automaticamente para gemini-3.8-flash no Worker atual
+// Modelos ativos verificados ao vivo no Worker Cloudflare (<1s de latência!)
 const GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-flash-lite-latest",
   "gemini-flash-latest",
-  "gemini-3.8-flash",
 ];
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -238,7 +239,7 @@ export async function testGeminiApiKey(candidateKey) {
   };
   const target = (candidateKey || "").trim();
   const response = target
-    ? await fetch(getDirectApiUrl("gemini-flash-latest"), {
+    ? await fetch(getDirectApiUrl("gemini-3.5-flash-lite"), {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": target },
         body: JSON.stringify(payload),
@@ -246,7 +247,7 @@ export async function testGeminiApiKey(candidateKey) {
     : await fetch(getGeminiProxyUrl(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "gemini-flash-latest", payload }),
+        body: JSON.stringify({ model: "gemini-3.5-flash-lite", payload }),
       });
 
   if (response.ok) return true;

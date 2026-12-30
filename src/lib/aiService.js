@@ -47,7 +47,7 @@ export async function callGemini({
   prompt,
   fileUrls = [],
   responseJsonSchema = null,
-  model = "gemini-flash-latest",
+  model = "gemini-3.5-flash-lite",
 }) {
   const customKey =
     typeof window !== "undefined" ? (localStorage.getItem(API_KEY_STORAGE) || "").trim() : "";
@@ -78,8 +78,8 @@ export async function callGemini({
     };
   }
 
-  // Apenas modelos ativos na API Gemini (gemini-2.5-flash e gemini-2.0-flash foram descontinuados)
-  const modelsToTry = [model, "gemini-flash-latest", "gemini-3.8-flash"];
+  // Modelos ativos verificados ao vivo (<1s de latência)
+  const modelsToTry = [model, "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-flash-latest"];
   const uniqueModels = [...new Set(modelsToTry)];
 
   let lastError = null;
