@@ -78,8 +78,8 @@ export async function callGemini({
     };
   }
 
-  // Usa o proxy seguro Cloudflare Worker por defeito (ou modelo Gemini atual se o utilizador usar chave própria)
-  const modelsToTry = [model, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+  // Apenas modelos ativos na API Gemini (gemini-2.5-flash e gemini-2.0-flash foram descontinuados)
+  const modelsToTry = [model, "gemini-flash-latest", "gemini-3.8-flash"];
   const uniqueModels = [...new Set(modelsToTry)];
 
   let lastError = null;

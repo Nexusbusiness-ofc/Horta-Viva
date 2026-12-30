@@ -37,11 +37,11 @@ export function isUsingCustomGeminiKey() {
   return Boolean(typeof window !== "undefined" && (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim());
 }
 
-// Modelo confirmado a responder HTTP 200 no proxy Cloudflare primeiro
+// Apenas modelos ativos na API Gemini (gemini-2.5-flash e gemini-2.0-flash foram descontinuados)
+// gemini-flash-latest mapeia automaticamente para gemini-3.8-flash no Worker atual
 const GEMINI_MODELS = [
   "gemini-flash-latest",
-  "gemini-2.5-flash",
-  "gemini-2.0-flash",
+  "gemini-3.8-flash",
 ];
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -103,6 +103,7 @@ async function generateContent(payload) {
   };
 
   let lastError = null;
+  let primaryError = null;
 
   for (const model of GEMINI_MODELS) {
     let bodyToSend = regionalPayload;
@@ -123,6 +124,7 @@ async function generateContent(payload) {
         } catch {}
 
         lastError = new Error(`Erro na API Google Gemini (${response.status}): ${detail}`);
+        if (!primaryError) primaryError = lastError;
 
         if (response.status === 401 || (response.status === 403 && /api key|expired|invalid|permission/i.test(String(detail)))) {
           throw lastError;
@@ -151,6 +153,7 @@ async function generateContent(payload) {
         break;
       } catch (error) {
         lastError = error;
+        if (!primaryError) primaryError = error;
         if (error?.message?.includes("(401)") || error?.message?.includes("(403)")) {
           throw error;
         }
@@ -162,7 +165,7 @@ async function generateContent(payload) {
     }
   }
 
-  throw lastError || new Error("Não foi possível contactar a IA da Google.");
+  throw primaryError || lastError || new Error("Não foi possível contactar a IA da Google.");
 }
 
 export async function fileToBase64(file) {
