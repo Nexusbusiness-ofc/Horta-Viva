@@ -3,6 +3,7 @@ import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, Compass } from "lucide-react";
 import { resolveAssetUrl } from "@/lib/utils";
+import { hapticTap } from "@/lib/nativeFeatures";
 const SECTIONS = [{
   id: "animais",
   title: "Animais da Quinta",
@@ -51,6 +52,30 @@ const SECTIONS = [{
   intervalMs: 4600,
   delayMs: 3600,
   images: ["./images/mushrooms/boletus.jpg", "./images/mushrooms/tortulho.jpg", "./images/mushrooms/cantarela.jpg", "./images/mushrooms/miscaro.jpg", "./images/mushrooms/morchella.jpg", "./images/mushrooms/sancha.jpg", "./images/mushrooms/amanita_muscaria.jpg"]
+}, {
+  id: "planeador",
+  title: "Planeador de Canteiros",
+  desc: "Grelha visual & compostagem",
+  badge: "Novo · Interativo",
+  emoji: "🗺️",
+  to: "/planeador",
+  accent: "from-emerald-600/35 to-teal-500/25",
+  border: "group-hover:border-teal-400/70",
+  intervalMs: 4500,
+  delayMs: 800,
+  images: ["./images/plants/tomate.jpg", "./images/plants/cenoura.jpg", "./images/plants/alface.jpg", "./images/plants/manjericao.jpg", "./images/plants/couve_galega.jpg", "./images/plants/abobora.jpg"]
+}, {
+  id: "sabedoria",
+  title: "Sabedoria Agrícola",
+  desc: "Lua, caldas, pragas & colheitas",
+  badge: "6 Ferramentas",
+  emoji: "🌙",
+  to: "/sabedoria-agricola",
+  accent: "from-indigo-500/30 to-emerald-500/25",
+  border: "group-hover:border-indigo-400/60",
+  intervalMs: 4700,
+  delayMs: 1800,
+  images: ["./images/curas/urtiga.jpg", "./images/plants/alho.jpg", "./images/plants/feijao.jpg", "./images/plants/milho.jpg", "./images/curas/camomila_cura.jpg", "./images/plants/morango.jpg"]
 }];
 function SectionFadingCard({
   section
@@ -72,7 +97,7 @@ function SectionFadingCard({
       if (timer) clearInterval(timer);
     };
   }, [section.images.length, section.intervalMs, section.delayMs]);
-  return <Link to={section.to} className={`group relative overflow-hidden rounded-2xl sm:rounded-3xl border border-stone-200/80 bg-stone-900 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] flex flex-col justify-between p-3.5 sm:p-4 h-36 sm:h-44 md:h-48 select-none ${section.border}`}>
+  return <Link to={section.to} onClick={() => hapticTap("light")} className={`group relative overflow-hidden rounded-2xl sm:rounded-3xl border border-stone-200/80 bg-stone-900 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] flex flex-col justify-between p-3.5 sm:p-4 h-36 sm:h-44 md:h-48 select-none ${section.border}`}>
       {/* Imagens de fundo com crossfade suave */}
       {i18nT(section.images.map((img, i) => {
       const isCurrent = i === index;
@@ -131,10 +156,10 @@ export default function HomeExploreGrid() {
           <h2 className="text-sm sm:text-base font-black text-stone-800 tracking-tight flex items-center gap-1.5 leading-none">{i18nT("Explorar a Quinta")}<span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 hidden sm:inline-block">{i18nT("Guias & Maneio")}</span>
           </h2>
         </div>
-        <span className="text-xs text-stone-400 font-medium">{i18nT("4 áreas")}</span>
+        <span className="text-xs text-stone-400 font-medium">{i18nT("6 áreas")}</span>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3.5">
         {i18nT(SECTIONS.map(sec => <SectionFadingCard key={sec.id} section={sec} />))}
       </div>
     </section>;

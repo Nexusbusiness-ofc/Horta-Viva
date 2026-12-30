@@ -1,9 +1,11 @@
 import { useI18n } from "@/lib/I18nContext";
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Menu, Smartphone, ChevronRight } from "lucide-react";
+import { Menu, Smartphone, ChevronRight, Moon, Sun } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { usePWAInstall, IOSInstructionsModal } from "@/components/pwa/InstallPrompt";
+import { useAppearance } from "@/lib/AppearanceContext";
+import { hapticTap } from "@/lib/nativeFeatures";
 
 const SECTIONS = [
   {
@@ -38,8 +40,15 @@ const SECTIONS = [
     to: "/podas-mondas",
     emoji: "✂️",
     label: "Podas & Mondas",
-    desc: "Guias de poda e monda",
+    desc: "Guias 2D/3D de poda e monda",
     color: "#15803d"
+  },
+  {
+    to: "/planeador",
+    emoji: "🗺️",
+    label: "Planeador de Canteiros",
+    desc: "Grelha visual, consociação & compostagem",
+    color: "#047857"
   },
   {
     to: "/sabedoria-agricola",
@@ -129,6 +138,7 @@ export default function NavigationDrawer({
   const {
     t: i18nT
   } = useI18n();
+  const { isDark, toggleDarkMode } = useAppearance();
   const [open, setOpen] = useState(false);
   const [showIOSModal, setShowIOSModal] = useState(false);
   const location = useLocation();
@@ -162,7 +172,7 @@ export default function NavigationDrawer({
               alt={i18nT("Horta Viva")}
               className="w-11 h-11 rounded-2xl object-cover shadow-md border-2 border-white/30 shrink-0"
             />
-            <div>
+            <div className="flex-1 min-w-0">
               <SheetTitle className="text-left text-lg font-black text-white leading-tight">
                 {i18nT("Horta Viva")}
               </SheetTitle>
@@ -170,6 +180,18 @@ export default function NavigationDrawer({
                 {i18nT("Menu & Secções")}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap("light");
+                toggleDarkMode();
+              }}
+              className="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white shrink-0 active:scale-95 transition-all"
+              title={isDark ? i18nT("Modo Claro") : i18nT("Modo Escuro")}
+              aria-label={isDark ? i18nT("Modo Claro") : i18nT("Modo Escuro")}
+            >
+              {isDark ? <Sun className="w-4 h-4 text-amber-300" /> : <Moon className="w-4 h-4 text-emerald-100" />}
+            </button>
           </SheetHeader>
 
           <div className="p-3 space-y-1.5 overflow-y-auto flex-1">

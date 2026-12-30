@@ -18,6 +18,7 @@ import { useWeather } from '@/lib/WeatherContext.jsx';
 import { useI18n } from '@/lib/I18nContext';
 import WeatherCard from '@/components/weather/WeatherCard.jsx';
 import { readAccountScope } from '@/lib/accountScope';
+import { hapticSuccess, hapticTap } from '@/lib/nativeFeatures';
 
 const emptyFarmData = () => ({ plantings: [], plants: [], myAnimals: [], farmAnimals: [], podas: [], mondas: [] });
 const emptyTasks = () => ({ rega: [], animais: [], podas: [], mondas: [] });
@@ -204,6 +205,7 @@ export default function TarefasHoje() {
 
   const handleOpen3D = (modalData) => {
     if (loadedScope.current === null || loadedScope.current !== readAccountScope()) return;
+    hapticTap("light");
     if (!canAccessPruning3D) {
       setShowUpgradeModal(true);
       return;
@@ -301,6 +303,7 @@ export default function TarefasHoje() {
   const handleWater = (plantingId, plantName) => {
     if (loadedScope.current === null || loadedScope.current !== readAccountScope() || !data.plantings.some(planting => planting.id === plantingId && planting.status !== 'Colhida')) return;
     markPlantingWatered(plantingId);
+    hapticSuccess();
     toast({
       title: t('tasks.waterSaved'),
       description: t('tasks.waterSavedDetail', { name: plantName }),

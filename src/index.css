@@ -44,42 +44,40 @@
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
+    --background: 158 42% 5%;
+    --foreground: 145 36% 94%;
+    --card: 160 36% 10%;
+    --card-foreground: 145 36% 94%;
+    --popover: 160 36% 10%;
+    --popover-foreground: 145 36% 94%;
+    --primary: 155 68% 48%;
+    --primary-foreground: 160 60% 6%;
+    --secondary: 160 28% 15%;
+    --secondary-foreground: 145 36% 94%;
+    --muted: 160 25% 15%;
+    --muted-foreground: 152 18% 66%;
+    --accent: 160 28% 16%;
+    --accent-foreground: 145 36% 94%;
+    --destructive: 0 62.8% 40%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
+    --border: 158 28% 20%;
+    --input: 158 28% 20%;
+    --ring: 155 68% 52%;
+    --chart-1: 155 70% 50%;
+    --chart-2: 173 60% 45%;
+    --chart-3: 38 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-background: 160 38% 8%;
+    --sidebar-foreground: 145 32% 92%;
+    --sidebar-primary: 155 68% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-accent: 160 28% 15%;
+    --sidebar-accent-foreground: 145 32% 92%;
+    --sidebar-border: 158 26% 18%;
+    --sidebar-ring: 155 68% 52%;
   }
 }
-
-
 
 @layer base {
   * {
@@ -100,18 +98,214 @@
     display: none;
   }
 }
+
 /* Personal colours share semantic shades throughout the existing interface. */
 :root { --hv-color-50:236 253 245; --hv-color-100:209 250 229; --hv-color-200:167 243 208; --hv-color-300:110 231 183; --hv-color-400:52 211 153; --hv-color-500:16 185 129; --hv-color-600:5 150 105; --hv-color-700:4 120 87; --hv-color-800:6 95 70; --hv-color-900:6 78 59; --hv-color-950:2 44 34; }
 .hv-app-header {
   background:
-    radial-gradient(circle at 15% 15%, rgb(var(--hv-color-500) / 0.28) 0%, transparent 45%),
-    radial-gradient(circle at 88% 20%, rgb(251 191 36 / 0.16) 0%, transparent 40%),
-    linear-gradient(140deg, rgb(var(--hv-color-800)) 0%, rgb(var(--hv-color-900)) 52%, rgb(var(--hv-color-950)) 100%);
+    radial-gradient(circle at 14% 12%, rgb(var(--hv-color-400) / 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 88% 18%, rgb(251 191 36 / 0.18) 0%, transparent 42%),
+    linear-gradient(142deg, rgb(var(--hv-color-800)) 0%, rgb(var(--hv-color-900)) 50%, rgb(var(--hv-color-950)) 100%);
+}
+html {
+  scroll-behavior: smooth;
 }
 body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color 220ms ease, color 220ms ease;
 }
+
+/* =========================================================================
+   MODO ESCURO BOTÂNICO (html.dark) — Alto contraste, legível e moderno
+   ========================================================================= */
+html.dark {
+  color-scheme: dark;
+}
+html.dark body {
+  background-color: #07110d !important;
+  color: #e7f3ec !important;
+}
+html.dark .hv-app-header {
+  background:
+    radial-gradient(circle at 14% 12%, rgb(var(--hv-color-500) / 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 88% 18%, rgb(245 158 11 / 0.13) 0%, transparent 42%),
+    linear-gradient(145deg, #071a13 0%, #05130e 56%, #030b08 100%) !important;
+  border-color: rgba(52, 211, 153, 0.18) !important;
+}
+/* Fundos de página claros → verde floresta noturno profundo */
+html.dark .bg-\[\#f5f7f2\],
+html.dark .bg-\[\#f9fbf9\],
+html.dark .bg-\[\#f4f7f4\],
+html.dark .bg-\[\#f6f8f4\],
+html.dark .bg-stone-50,
+html.dark .bg-stone-50\/80,
+html.dark .bg-stone-50\/70,
+html.dark .bg-stone-50\/60,
+html.dark .bg-stone-100,
+html.dark .bg-stone-100\/80,
+html.dark .bg-emerald-50\/30,
+html.dark .bg-emerald-50\/40,
+html.dark .bg-emerald-50\/50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70 {
+  background-color: #0b1914 !important;
+}
+/* Cartões e superfícies brancas → ardósia botânica elevada */
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/94,
+html.dark .bg-white\/90,
+html.dark .bg-white\/98,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80 {
+  background-color: #10221c !important;
+  color: #edf7f1;
+}
+/* Fundos pastel de destaque no modo escuro */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/90,
+html.dark .bg-emerald-50\/80,
+html.dark .bg-emerald-100,
+html.dark .bg-emerald-100\/70 {
+  background-color: rgba(16, 185, 129, 0.15) !important;
+}
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.15) !important;
+}
+html.dark .bg-sky-50,
+html.dark .bg-sky-50\/70,
+html.dark .bg-sky-100 {
+  background-color: rgba(14, 165, 233, 0.14) !important;
+}
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70,
+html.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+html.dark .bg-lime-50,
+html.dark .bg-lime-50\/70,
+html.dark .bg-lime-100 {
+  background-color: rgba(132, 204, 22, 0.15) !important;
+}
+html.dark .bg-violet-50,
+html.dark .bg-purple-50,
+html.dark .bg-indigo-50 {
+  background-color: rgba(139, 92, 246, 0.16) !important;
+}
+/* Gradientes pastel de fundo de secções */
+html.dark .from-emerald-50,
+html.dark .from-stone-50,
+html.dark .from-amber-50,
+html.dark .from-white {
+  --tw-gradient-from: #10221c var(--tw-gradient-from-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
+}
+html.dark .to-white,
+html.dark .to-stone-50,
+html.dark .to-emerald-50\/30,
+html.dark .to-emerald-50\/40,
+html.dark .to-teal-50\/30 {
+  --tw-gradient-to: #0b1914 var(--tw-gradient-to-position) !important;
+}
+/* Textos escuros → tons claros botânicos de alto contraste */
+html.dark .text-stone-900,
+html.dark .text-stone-800,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-emerald-950,
+html.dark .text-emerald-900 {
+  color: #edf7f1 !important;
+}
+html.dark .text-stone-700,
+html.dark .text-slate-700,
+html.dark .text-emerald-800 {
+  color: #b7d7c7 !important;
+}
+html.dark .text-stone-600,
+html.dark .text-stone-500,
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: #8fb3a2 !important;
+}
+html.dark .text-stone-400 {
+  color: #6f9483 !important;
+}
+html.dark .text-emerald-700 {
+  color: #34d399 !important;
+}
+html.dark .text-amber-900,
+html.dark .text-amber-800 {
+  color: #fcd34d !important;
+}
+html.dark .text-sky-900,
+html.dark .text-sky-800 {
+  color: #7dd3fc !important;
+}
+html.dark .text-rose-950,
+html.dark .text-rose-900,
+html.dark .text-rose-800,
+html.dark .text-rose-700 {
+  color: #fda4af !important;
+}
+html.dark .text-lime-800 {
+  color: #bef264 !important;
+}
+/* Bordas subtis iluminadas */
+html.dark .border-stone-100,
+html.dark .border-stone-200,
+html.dark .border-stone-200\/80,
+html.dark .border-stone-200\/60,
+html.dark .border-stone-300,
+html.dark .border-emerald-900\/10,
+html.dark .border-emerald-900\/12,
+html.dark .border-emerald-950\/10,
+html.dark .border-emerald-100,
+html.dark .border-emerald-200,
+html.dark .border-emerald-200\/80,
+html.dark .border-emerald-200\/60 {
+  border-color: rgba(52, 211, 153, 0.18) !important;
+}
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.30) !important;
+}
+html.dark .border-rose-200,
+html.dark .border-rose-300 {
+  border-color: rgba(244, 63, 94, 0.32) !important;
+}
+html.dark .border-sky-100,
+html.dark .border-sky-200 {
+  border-color: rgba(14, 165, 233, 0.28) !important;
+}
+/* Inputs, selects e textareas no modo escuro */
+html.dark input,
+html.dark select,
+html.dark textarea {
+  color: #edf7f1;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #6f9483;
+}
+html.dark select option {
+  background-color: #10221c;
+  color: #edf7f1;
+}
+/* Barra flutuante inferior no modo escuro */
+html.dark .hv-floating-dock {
+  background-color: rgba(12, 28, 22, 0.90) !important;
+  border-color: rgba(52, 211, 153, 0.22) !important;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(52, 211, 153, 0.14) !important;
+}
+html.dark .hv-floating-dock-center {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(12, 28, 22, 0.95), rgba(20, 184, 166, 0.25)) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(52, 211, 153, 0.35) !important;
+}
+
 html[data-hv-font="large"] { font-size:18px; }
 html[data-hv-texture]:not([data-hv-texture="none"]) body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:45; opacity:.045; }
 html[data-hv-texture="paper"] body::after { background:repeating-linear-gradient(12deg,transparent 0 3px,#403522 3px 4px,transparent 4px 9px); opacity:.025; }

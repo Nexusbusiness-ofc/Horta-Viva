@@ -21,5 +21,22 @@ export default defineConfig(({ command, mode }) => ({
       visualEditAgent: true
     }),
     react(),
-  ]
+  ],
+  build: {
+    chunkSizeWarningLimit: 900,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('three')) return 'vendor-three';
+            if (id.includes('@tensorflow') || id.includes('tfjs')) return 'vendor-tfjs';
+            if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+            if (id.includes('@radix-ui')) return 'vendor-radix';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('framer-motion')) return 'vendor-motion';
+          }
+        },
+      },
+    },
+  },
 }));

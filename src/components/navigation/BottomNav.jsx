@@ -2,6 +2,7 @@ import { useI18n } from "@/lib/I18nContext";
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ClipboardList, Home, Sprout, BookOpen } from "lucide-react";
+import { hapticTap } from "@/lib/nativeFeatures";
 
 const NAV_ITEMS = [
   {
@@ -43,6 +44,7 @@ export default function BottomNav() {
       <Link
         key={item.to}
         to={item.to}
+        onClick={() => hapticTap("light")}
         aria-current={isActive ? "page" : undefined}
         className={`group relative flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 transition-all duration-200 active:scale-95 ${
           isActive ? "text-emerald-800" : "text-stone-500 hover:text-emerald-700"
@@ -83,7 +85,7 @@ export default function BottomNav() {
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 select-none px-3 pb-3 sm:px-5 sm:pb-4">
       <nav
         aria-label={i18nT("Navegação rápida")}
-        className="pointer-events-auto relative mx-auto h-[68px] w-full max-w-[460px] rounded-[28px] border border-emerald-950/10 bg-white/90 px-1.5 shadow-[0_14px_40px_rgba(6,78,59,0.22),0_2px_10px_rgba(6,78,59,0.08)] backdrop-blur-2xl ring-1 ring-white/80 transition-all"
+        className="hv-floating-dock pointer-events-auto relative mx-auto h-[68px] w-full max-w-[460px] rounded-[28px] border border-emerald-950/10 bg-white/90 px-1.5 shadow-[0_14px_40px_rgba(6,78,59,0.22),0_2px_10px_rgba(6,78,59,0.08)] backdrop-blur-2xl ring-1 ring-white/80 transition-all"
       >
         {/* Brilho superior sutil estilo vidro moderno */}
         <div
@@ -96,12 +98,13 @@ export default function BottomNav() {
 
           <Link
             to="/"
+            onClick={() => hapticTap("medium")}
             aria-label={i18nT("Horta Viva - Início")}
             className="group relative flex h-full items-center justify-center"
           >
             <span
               aria-hidden="true"
-              className="absolute -top-6 h-[68px] w-[68px] rounded-full bg-gradient-to-br from-emerald-400/25 via-white/85 to-teal-400/20 shadow-[0_8px_24px_rgba(6,78,59,0.22)] ring-2 ring-white backdrop-blur-xl transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
+              className="hv-floating-dock-center absolute -top-6 h-[68px] w-[68px] rounded-full bg-gradient-to-br from-emerald-400/25 via-white/85 to-teal-400/20 shadow-[0_8px_24px_rgba(6,78,59,0.22)] ring-2 ring-white backdrop-blur-xl transition-transform duration-200 group-hover:scale-105 group-active:scale-95"
             />
             <img
               src={CENTER_LOGO_URL}

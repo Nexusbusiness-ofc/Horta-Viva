@@ -1,8 +1,10 @@
 import { useI18n } from "@/lib/I18nContext";
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, X, Scan, Bell, Menu, Sparkles, Sprout } from "lucide-react";
+import { Search, X, Scan, Bell, Menu, Sparkles, Sprout, Moon, Sun } from "lucide-react";
 import NavigationDrawer from "@/components/home/NavigationDrawer";
+import { useAppearance } from "@/lib/AppearanceContext";
+import { hapticTap } from "@/lib/nativeFeatures";
 
 export default function HomeMockupHeader({
   searchQuery,
@@ -14,6 +16,7 @@ export default function HomeMockupHeader({
   const {
     t: i18nT
   } = useI18n();
+  const { isDark, toggleDarkMode } = useAppearance();
   const [isFocused, setIsFocused] = useState(false);
   const logoUrl = `${import.meta.env.BASE_URL}logo.jpg`;
 
@@ -66,6 +69,9 @@ export default function HomeMockupHeader({
             <Link to="/podas-mondas" className="text-xs font-bold px-3 py-1.5 rounded-full text-white/95 hover:text-white hover:bg-white/20 transition-all">
               {i18nT("Podas & Mondas")}
             </Link>
+            <Link to="/planeador" className="text-xs font-bold px-3 py-1.5 rounded-full text-white/95 hover:text-white hover:bg-white/20 transition-all">
+              {i18nT("Planeador")}
+            </Link>
             <Link to="/animais" className="text-xs font-bold px-3 py-1.5 rounded-full text-white/95 hover:text-white hover:bg-white/20 transition-all">
               {i18nT("Animais")}
             </Link>
@@ -82,6 +88,20 @@ export default function HomeMockupHeader({
           </nav>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* Alternador rápido Modo Claro / Escuro */}
+            <button
+              type="button"
+              onClick={() => {
+                hapticTap("light");
+                toggleDarkMode();
+              }}
+              className="w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center transition-all backdrop-blur-md border border-white/20 shadow-sm"
+              title={isDark ? i18nT("Ativar modo claro") : i18nT("Ativar modo escuro")}
+              aria-label={isDark ? i18nT("Ativar modo claro") : i18nT("Ativar modo escuro")}
+            >
+              {isDark ? <Sun className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300" /> : <Moon className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-100" />}
+            </button>
+
             {/* Sino de Notificações com Badge */}
             <Link
               to="/tarefas-hoje"

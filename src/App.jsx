@@ -36,6 +36,8 @@ import TarefasHoje from './pages/TarefasHoje';
 import Perfil from './pages/Perfil';
 import HortaVivaPro from './pages/HortaVivaPro';
 import SabedoriaAgricola from './pages/SabedoriaAgricola';
+import PlaneadorCanteiros from './pages/PlaneadorCanteiros';
+import { readReminderPrefs, scheduleDailyGardenReminders } from '@/lib/nativeFeatures';
 import InstallPrompt from '@/components/pwa/InstallPrompt';
 import AutoUpdateBanner from '@/components/pwa/AutoUpdateBanner';
 import BottomNav from '@/components/navigation/BottomNav';
@@ -177,6 +179,7 @@ const AuthenticatedApp = () => {
       <Route path="/animais" element={<Animais />} />
       <Route path="/podas-mondas" element={<PodasMondas />} />
       <Route path="/sabedoria-agricola" element={<SabedoriaAgricola />} />
+      <Route path="/planeador" element={<PlaneadorCanteiros />} />
       <Route path="/identificar" element={<IdentificarPlanta />} />
       <Route path="/tarefas-hoje" element={<TarefasHoje />} />
       <Route path="/perfil" element={<Perfil />} />
@@ -201,6 +204,9 @@ function App() {
     const cleanupUpdater = initAutoUpdater();
     if (isPlayBillingAvailable()) {
       syncPlayBillingEntitlements(subscriptionModule).catch(() => {});
+    }
+    if (readReminderPrefs().enabled) {
+      scheduleDailyGardenReminders().catch(() => {});
     }
     let listenerPromise;
     try {

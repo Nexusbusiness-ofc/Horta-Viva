@@ -1,22 +1,39 @@
-// Notificações do navegador para lembretes diários da quinta.
+import {
+  isNativePlatform,
+  requestNativeNotificationPermission,
+  sendImmediateNativeNotification,
+  scheduleDailyGardenReminders,
+  readReminderPrefs,
+} from "./nativeFeatures.js";
+
+// Notificações nativas (Android LocalNotifications) e do navegador para lembretes diários da quinta.
 const LAST_KEY = "hv_last_notify";
 
 export function notifySupported() {
-  return typeof window !== "undefined" && "Notification" in window;
+  return isNativePlatform() || (typeof window !== "undefined" && "Notification" in window);
 }
 
 export function notifyPermission() {
-  return notifySupported() ? Notification.permission : "denied";
+  if (isNativePlatform()) {
+    return readReminderPrefs().enabled ? "granted" : "default";
+  }
+  return typeof window !== "undefined" && "Notification" in window ? Notification.permission : "denied";
 }
 
 export async function requestNotifyPermission() {
-  if (!notifySupported()) return "denied";
-  if (Notification.permission === "granted") return "granted";
-  return await Notification.requestPermission();
+  const res = await requestNativeNotificationPermission();
+  if (res === "granted" && isNativePlatform()) {
+    await scheduleDailyGardenReminders({ enabled: true }).catch(() => {});
+  }
+  return res;
 }
 
 export function sendNotify(title, body) {
-  if (!notifySupported() || Notification.permission !== "granted") return;
+  if (isNativePlatform()) {
+    sendImmediateNativeNotification(title, body).catch(() => {});
+    return;
+  }
+  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return;
   try {
     new Notification(title, { body, tag: "hv-tarefas" });
   } catch {}
@@ -32,7 +49,8 @@ export function shouldNotifyToday() {
 }
 
 export function sendSmartAlertSummary(counts, alerts = []) {
-  if (!notifySupported() || Notification.permission !== "granted") return;
+  if (!notifySupported()) return;
+  if (!isNativePlatform() && notifyPermission() !== "granted") return;
   const parts = [];
   if (counts.watering > 0) parts.push(`💧 ${counts.watering} rega(s)`);
   if (counts.pruning > 0) parts.push(`✂️ ${counts.pruning} poda(s)`);

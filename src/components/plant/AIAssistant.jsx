@@ -1,12 +1,13 @@
 import { readRegionalPreferences } from '@/lib/regionalPreferences';
 import { useI18n } from "@/lib/I18nContext";
 import React, { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, Loader2, Camera, KeyRound } from "lucide-react";
+import { Sparkles, Send, Loader2, Camera, KeyRound, Mic, MicOff } from "lucide-react";
 import { Link } from "react-router-dom";
 import { askGeminiAgriculturalAI, hasGeminiApiKey, getGeminiApiKey, setGeminiApiKey } from "@/api/geminiClient";
 import { useSubscription, incrementAIUsage, PLUS_AI_LIMIT, FREE_AI_LIMIT } from "@/lib/subscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { useToast } from "@/components/ui/use-toast";
+import { hapticTap } from "@/lib/nativeFeatures";
 export default function AIAssistant({
   query,
   plants,
@@ -22,8 +23,41 @@ export default function AIAssistant({
   const [showKeyBox, setShowKeyBox] = useState(false);
   const [keyInput, setKeyInput] = useState(() => getGeminiApiKey());
   const [geminiActive, setGeminiActive] = useState(() => hasGeminiApiKey());
+  const [listening, setListening] = useState(false);
+  const recognitionRef = useRef(null);
   const { toast } = useToast();
   const scrollRef = useRef(null);
+  const voiceSupported = typeof window !== "undefined" && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const toggleVoiceInput = () => {
+    if (!voiceSupported) return;
+    hapticTap("light");
+    if (listening) {
+      try { recognitionRef.current?.stop(); } catch {}
+      setListening(false);
+      return;
+    }
+    try {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const rec = new SpeechRec();
+      rec.lang = readRegionalPreferences().language || "pt-PT";
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      rec.onresult = (event) => {
+        const transcript = event?.results?.[0]?.[0]?.transcript || "";
+        if (transcript.trim()) {
+          setInput(transcript.trim());
+        }
+        setListening(false);
+      };
+      rec.onerror = () => setListening(false);
+      rec.onend = () => setListening(false);
+      recognitionRef.current = rec;
+      setListening(true);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  };
   useEffect(() => {
     const syncKey = () => {
       setGeminiActive(hasGeminiApiKey());
@@ -248,7 +282,12 @@ Responde diretamente à pergunta específica do utilizador, de forma clara, prá
 
       {/* Input form */}
       <form onSubmit={handleSubmit} className="border-t border-stone-100 p-3 flex gap-2">
-        <input type="text" value={input} onChange={e => setInput(e.target.value)} placeholder={!canUseAI ? i18nT("Ativa o Pro para continuar a perguntar à IA...") : i18nT("Escreve a tua pergunta...")} className="flex-1 bg-gradient-to-br from-stone-50 to-emerald-50/20 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-300 text-stone-700 placeholder:text-stone-400" />
+        <input type="text" value={input} onChange={e => setInput(e.target.value)} placeholder={listening ? i18nT("🎤 A ouvir a tua pergunta...") : !canUseAI ? i18nT("Ativa o Pro para continuar a perguntar à IA...") : i18nT("Escreve ou fala a tua pergunta...")} className="flex-1 bg-gradient-to-br from-stone-50 to-emerald-50/20 rounded-xl px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-300 text-stone-700 placeholder:text-stone-400" />
+        {voiceSupported && (
+          <button type="button" onClick={toggleVoiceInput} aria-label={i18nT("Perguntar por voz")} title={i18nT("Falar com a IA (mãos livres na horta)")} className={`rounded-xl w-10 h-10 flex items-center justify-center transition-all shadow-sm ${listening ? "bg-rose-600 text-white animate-pulse" : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200"}`}>
+            {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
+        )}
         <button type="submit" disabled={loading || !input.trim()} className="bg-gradient-to-br from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 disabled:opacity-40 disabled:from-stone-300 disabled:to-stone-400 text-white rounded-xl w-10 h-10 flex items-center justify-center transition-all duration-200 shadow-sm shadow-emerald-200/50">
           <Send className="w-4 h-4" />
         </button>

@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { RotateCcw, Play, Pause, ZoomIn, ZoomOut, Eye, Maximize2, Minimize2, Scissors, CheckCircle2, Loader2 } from "lucide-react";
 import { getSpeciesVisual } from "./podaSpeciesVisuals";
+import { hapticTap } from "@/lib/nativeFeatures";
 
 const MODEL_BASE = `${import.meta.env.BASE_URL}models/podas/`;
 
@@ -382,8 +383,13 @@ export default function Poda3DViewer({
             const mat = m.clone();
             const matName = mat.name || "";
 
-    // Se for modelo dedicado de monda (cada espécie já tem a sua cor exata do Blender), usa cor real do ficheiro
-            if (matName.includes("MAT_LEAF") && !matName.includes("PRUNE")) {
+            // Preserva materiais metálicos/ergonómicos das tesouras de poda 3D criadas no Blender
+            if (matName.includes("SHEAR_BLADE") || matName.includes("SHEAR_PIVOT")) {
+              mat.metalness = 0.88;
+              mat.roughness = 0.22;
+            } else if (matName.includes("SHEAR_HANDLE")) {
+              mat.roughness = 0.42;
+            } else if (matName.includes("MAT_LEAF") && !matName.includes("PRUNE")) {
               mat.side = THREE.DoubleSide;
               if (!glbFile.startsWith("monda_") && glbFile !== "lavender_mound.glb") {
                 const isLight = matName.includes("LIGHT") || matName.includes("HI") || matName.includes("SILVER");
@@ -410,24 +416,31 @@ export default function Poda3DViewer({
               cutMats.push(mat);
             } else if (!glbFile.startsWith("monda_") && glbFile !== "lavender_mound.glb" && (matName.includes("FRUIT") || matName.includes("OLIVE") || matName.includes("GRAPE") || matName.includes("TOMATO") || matName.includes("CARROT") || matName.includes("ROSE_BLOOM") || matName.includes("HYD_BLOOM"))) {
               mat.color.set(visual.fruitColor);
-              mat.roughness = 0.25;
-              mat.metalness = 0.05;
+              mat.roughness = 0.26;
+              mat.metalness = 0.04;
             } else if (matName.includes("MAT_STALK") || matName.includes("MAT_ROOT_BODY") || matName.includes("MAT_ROOT_CAP")) {
-              // Preserva cores bicolores autênticas do Blender (ex.: nabo branco+roxo, acelga vermelha, alho branco)
               mat.roughness = 0.42;
             } else if (matName.includes("MAT_BED_WOOD")) {
-              mat.map = barkTex;
-              mat.color.set("#ffffff");
+              if (!mat.map) {
+                mat.map = barkTex;
+                mat.color.set("#ffffff");
+              }
               mat.roughness = 0.88;
             } else if (matName.includes("MAT_SOIL")) {
               mat.roughness = 0.95;
             } else if (matName.includes("BARK") || matName.includes("WOOD") || matName.includes("CANE") || matName.includes("HYD_STEM")) {
-              mat.map = barkTex;
-              mat.color.set("#ffffff");
-              mat.roughness = 0.9;
+              if (!mat.map) {
+                mat.map = barkTex;
+                mat.color.set("#ffffff");
+              } else if (!glbFile.startsWith("monda_")) {
+                mat.color.set(visual.barkColor);
+              }
+              mat.roughness = 0.88;
             } else if (matName.includes("GRASS")) {
-              mat.map = grassTex;
-              mat.color.set("#ffffff");
+              if (!mat.map) {
+                mat.map = grassTex;
+                mat.color.set("#ffffff");
+              }
               mat.roughness = 0.86;
             }
             return mat;
@@ -618,7 +631,7 @@ export default function Poda3DViewer({
           <div className={`flex items-center gap-1 p-1 rounded-2xl border ${isFullscreen ? "bg-stone-900 border-stone-800" : "bg-stone-100 border-stone-200"}`}>
             <button
               type="button"
-              onClick={() => setShowPruned(false)}
+              onClick={() => { hapticTap("medium"); setShowPruned(false); }}
               className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all ${!showPruned ? "bg-rose-600 text-white shadow-sm" : isFullscreen ? "text-stone-300" : "text-stone-600"}`}
             >
               <Scissors className="w-3 h-3" />
@@ -626,7 +639,7 @@ export default function Poda3DViewer({
             </button>
             <button
               type="button"
-              onClick={() => setShowPruned(true)}
+              onClick={() => { hapticTap("medium"); setShowPruned(true); }}
               className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all ${showPruned ? "bg-emerald-600 text-white shadow-sm" : isFullscreen ? "text-stone-300" : "text-stone-600"}`}
             >
               <CheckCircle2 className="w-3 h-3" />

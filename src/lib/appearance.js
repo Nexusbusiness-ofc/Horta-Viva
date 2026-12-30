@@ -1,6 +1,6 @@
 export const APPEARANCE_STORAGE_KEY = 'hortaviva_appearance_v1';
 export const APPEARANCE_CHANGE_EVENT = 'hortaviva_appearance_changed';
-export const DEFAULT_APPEARANCE = { version: 1, theme: 'forest', texture: 'none', fontSize: 'normal', reduceMotion: false, highContrast: false, updatedAt: '' };
+export const DEFAULT_APPEARANCE = { version: 1, theme: 'forest', colorMode: 'light', texture: 'none', fontSize: 'normal', reduceMotion: false, highContrast: false, updatedAt: '' };
 // Ordered shades 50 through 950, shared by buttons, navigation and surfaces.
 export const THEMES = {
   forest: ['ecfdf5','d1fae5','a7f3d0','6ee7b7','34d399','10b981','059669','047857','065f46','064e3b','022c22'],
@@ -10,7 +10,7 @@ export const THEMES = {
   lavender: ['f5f3ff','ede9fe','ddd6fe','c4b5fd','a78bfa','8b5cf6','7c3aed','6d28d9','5b21b6','4c1d95','2e1065'],
 };
 export function sanitizeAppearance(raw = {}) {
-  return { ...DEFAULT_APPEARANCE, theme: Object.hasOwn(THEMES, raw.theme) ? raw.theme : 'forest', texture: ['none','paper','dots','leaves'].includes(raw.texture) ? raw.texture : 'none', fontSize: raw.fontSize === 'large' ? 'large' : 'normal', reduceMotion: raw.reduceMotion === true, highContrast: raw.highContrast === true, updatedAt: typeof raw.updatedAt === 'string' && Number.isFinite(Date.parse(raw.updatedAt)) ? raw.updatedAt : '' };
+  return { ...DEFAULT_APPEARANCE, theme: Object.hasOwn(THEMES, raw.theme) ? raw.theme : 'forest', colorMode: ['light','dark','system'].includes(raw.colorMode) ? raw.colorMode : 'light', texture: ['none','paper','dots','leaves'].includes(raw.texture) ? raw.texture : 'none', fontSize: raw.fontSize === 'large' ? 'large' : 'normal', reduceMotion: raw.reduceMotion === true, highContrast: raw.highContrast === true, updatedAt: typeof raw.updatedAt === 'string' && Number.isFinite(Date.parse(raw.updatedAt)) ? raw.updatedAt : '' };
 }
 export function readAppearance() {
   try { return sanitizeAppearance(JSON.parse(globalThis.localStorage?.getItem(APPEARANCE_STORAGE_KEY) || '{}')); } catch { return { ...DEFAULT_APPEARANCE }; }

@@ -14,8 +14,11 @@ import {
   AlertTriangle,
   Plus,
   Trash2,
-  Euro
+  Euro,
+  Share2,
+  LayoutGrid
 } from "lucide-react";
+import { shareContent, hapticTap } from "@/lib/nativeFeatures";
 import NavigationDrawer from "@/components/home/NavigationDrawer";
 import Emoji3D from "@/components/ui/Emoji3D";
 import { DEFAULT_PLANTS } from "@/lib/plantsData";
@@ -280,6 +283,33 @@ export default function SabedoriaAgricola() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        {/* Atalho Destacado para o Novo Planeador Visual de Canteiros */}
+        <Link
+          to="/planeador"
+          onClick={() => hapticTap("light")}
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-emerald-700 via-teal-700 to-green-800 text-white p-4 sm:p-5 shadow-md hover:shadow-lg transition-all active:scale-[0.99]"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+              <LayoutGrid className="w-5 h-5 text-emerald-100" />
+            </div>
+            <div>
+              <span className="inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/25 text-amber-200 border border-amber-300/30 mb-1">
+                Novo · Interativo
+              </span>
+              <h2 className="text-sm sm:text-base font-black leading-tight">
+                {i18nT("Planeador Visual de Canteiros & Calculadora de Compostagem")}
+              </h2>
+              <p className="text-xs text-emerald-100/85 mt-0.5">
+                {i18nT("Desenha a tua horta quadrado a quadrado com alerta automático de plantas amigas e relação C:N.")}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 self-start sm:self-center rounded-2xl bg-white text-emerald-900 font-extrabold text-xs px-4 py-2.5 shadow-sm">
+            {i18nT("Abrir Planeador ➔")}
+          </span>
+        </Link>
+
         {/* ================= ABA 1: CONSOCIAÇÃO DE CULTURAS ================= */}
         {activeTab === "consociacao" && (
           <div className="space-y-6">
@@ -848,14 +878,30 @@ export default function SabedoriaAgricola() {
                   {i18nT("Alimentos frescos colhidos na tua horta e pomar")}
                 </p>
               </div>
-              <div className="rounded-3xl bg-white border border-emerald-900/12 p-5 shadow-xs">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
-                  📋 {i18nT("Registos de Produção")}
-                </p>
-                <p className="text-3xl font-black text-emerald-700 mt-1">{harvestTotals.count}</p>
-                <p className="text-[11px] text-stone-500 mt-1">
-                  {i18nT("Colheitas de horta, fruta, ovos, mel e laticínios")}
-                </p>
+              <div className="rounded-3xl bg-white border border-emerald-900/12 p-5 shadow-xs flex flex-col justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-stone-500">
+                    📋 {i18nT("Registos de Produção")}
+                  </p>
+                  <p className="text-3xl font-black text-emerald-700 mt-1">{harvestTotals.count}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const summary = harvests
+                      .slice(0, 8)
+                      .map(h => `• ${h.emoji} ${h.item}: ${h.amount} ${h.unit}`)
+                      .join("\n");
+                    shareContent({
+                      title: "Diário de Colheitas — Horta Viva",
+                      text: `🌱 Já colhi ${harvestTotals.totalKg} kg na minha quinta (poupança estimada de ${harvestTotals.totalSavings} €)!\n\n${summary}\n\nOrganizado com a app Horta Viva:`
+                    });
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-2 text-xs font-extrabold text-emerald-800 transition-all active:scale-95"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{i18nT("Partilhar Colheitas")}</span>
+                </button>
               </div>
             </div>
 
