@@ -35,7 +35,7 @@ export default function Catalogo() {
   const [showMonthFilter, setShowMonthFilter] = useState(false);
   const [selectedPlant, setSelectedPlant] = useState(null);
   const [aiQuery, setAiQuery] = useState(null);
-  const [viewMode, setViewMode] = useViewMode("hortaviva_plant_view_mode", "large");
+  const [viewMode, setViewMode] = useViewMode("hortaviva_plant_view_mode", "grid");
 
   useEffect(() => {
     cachedList("plants", () => base44.entities.Plant.list())
@@ -185,7 +185,7 @@ export default function Catalogo() {
   const isSearching = searchQuery.trim().length > 0;
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-[#f3f8f4] via-[#f7faf7] to-[#f4f7f3] text-stone-800">
+    <div className="hv-page-surface min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-[#f3f8f4] via-[#f7faf7] to-[#f4f7f3] text-stone-800">
       {/* Cabeçalho Verde Floresta Dedicado do Catálogo */}
       <header className="hv-app-header relative overflow-hidden w-full text-white pt-4 pb-6 px-4 sm:px-6 lg:px-8 rounded-b-[32px] sm:rounded-b-[40px] shadow-2xl shadow-emerald-950/20 border-b border-emerald-400/15">
         <div className="pointer-events-none absolute -top-16 -left-12 w-64 h-64 rounded-full bg-emerald-400/15 blur-3xl" />

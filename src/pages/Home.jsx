@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { base44 } from "@/api/base44Client";
-import { Loader2, Filter, Sprout, Sparkles, Calendar, Compass, ArrowRight } from "lucide-react";
+import { Loader2, Filter, Sprout, Sparkles, ArrowRight, Scan, Scissors, LayoutGrid, Droplets, ChevronRight } from "lucide-react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import HomeMockupHeader from "@/components/home/HomeMockupHeader";
 import MockupHeroCard from "@/components/home/MockupHeroCard";
@@ -24,6 +24,8 @@ import WeatherCard from "@/components/weather/WeatherCard";
 import RegionSummary from "@/components/regional/RegionSummary";
 import MascotHomeCard from "@/components/mascot/MascotHomeCard";
 import Emoji3D from "@/components/ui/Emoji3D";
+import { Image } from "@/components/ui/image";
+import { hapticTap } from "@/lib/nativeFeatures";
 
 export default function Home() {
   const { preferences } = useRegionalPreferences();
@@ -46,12 +48,12 @@ export default function Home() {
   const [aiQuery, setAiQuery] = useState(null);
   const [showProModal, setShowProModal] = useState(false);
   const [pendingTasksCount, setPendingTasksCount] = useState(1);
-  const [viewMode, setViewMode] = useViewMode("hortaviva_plant_view_mode", "large");
+  const [viewMode, setViewMode] = useViewMode("hortaviva_plant_view_mode", "grid");
   const { isUltra, isPro, isPlus, isPaid } = useSubscription();
 
-  // Separador rápido no topo: 'catalogo' (visível logo no 1.º ecrã) | 'painel' (dashboard completo)
+  // Separador rápido no topo: 'painel' por defeito (dashboard vivo da quinta) | 'catalogo'
   const [activeHomeTab, setActiveHomeTab] = useState(
-    searchParams.get("tab") === "painel" ? "painel" : "catalogo"
+    searchParams.get("tab") === "catalogo" ? "catalogo" : "painel"
   );
 
   useEffect(() => {
@@ -70,11 +72,12 @@ export default function Home() {
 
   const currentMonth = getLocalMonth(new Date(), preferences);
 
-  // Contadores rápidos para o mês atual
-  const sowNowCount = useMemo(
-    () => plants.filter((p) => (p.sow_months || []).includes(currentMonth)).length,
+  // Contadores rápidos e destaque sazonal para o mês atual
+  const sowNowPlants = useMemo(
+    () => plants.filter((p) => (p.sow_months || []).includes(currentMonth)),
     [plants, currentMonth]
   );
+  const sowNowCount = sowNowPlants.length;
   const harvestNowCount = useMemo(
     () => plants.filter((p) => (p.harvest_months || []).includes(currentMonth)).length,
     [plants, currentMonth]
@@ -226,7 +229,7 @@ export default function Home() {
   })();
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-[#f3f8f4] via-[#f7faf7] to-[#f4f7f3] text-stone-800">
+    <div className="hv-page-surface min-h-screen w-full overflow-x-hidden bg-gradient-to-b from-[#f3f8f4] via-[#f7faf7] to-[#f4f7f3] text-stone-800">
       {/* 1. Topo Verde Floresta Arredondado com Barra de Pesquisa em Pílula */}
       <HomeMockupHeader
         searchQuery={searchQuery}
@@ -238,20 +241,98 @@ export default function Home() {
 
       {/* Conteúdo Principal */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-28 space-y-5">
-        {/* Alternador Rápido no Topo: Catálogo de Alimentos vs. Painel Geral da Quinta */}
-        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl sm:rounded-3xl border border-emerald-900/10 shadow-sm max-w-lg mx-auto overflow-hidden">
+        {/* Barra de 4 Atalhos Rápidos de 1 Toque (sempre visíveis e intuitivos) */}
+        <section aria-label={t("Atalhos Rápidos")} className="grid grid-cols-4 gap-2 sm:gap-3">
+          {[
+            {
+              to: "/identificar",
+              label: "Foto IA",
+              sub: "Identificar",
+              icon: Scan,
+              bg: "from-emerald-500 to-teal-600",
+              ring: "ring-emerald-500/20"
+            },
+            {
+              to: "/podas-mondas",
+              label: "Podas 3D",
+              sub: "Guias 3D",
+              icon: Scissors,
+              bg: "from-green-600 to-emerald-700",
+              ring: "ring-green-500/20"
+            },
+            {
+              to: "/planeador",
+              label: "Planeador",
+              sub: "Canteiros",
+              icon: LayoutGrid,
+              bg: "from-teal-600 to-cyan-700",
+              ring: "ring-teal-500/20"
+            },
+            {
+              to: "/tarefas-hoje",
+              label: "Tarefas",
+              sub: "Hoje",
+              icon: Droplets,
+              bg: "from-sky-500 to-blue-600",
+              ring: "ring-sky-500/20",
+              badge: pendingTasksCount > 0 ? (pendingTasksCount > 9 ? "9+" : pendingTasksCount) : null
+            }
+          ].map((action) => {
+            const Icon = action.icon;
+            return (
+              <Link
+                key={action.to}
+                to={action.to}
+                onClick={() => hapticTap("light")}
+                className="group relative flex flex-col items-center justify-center gap-1.5 rounded-2xl sm:rounded-3xl bg-white border border-stone-200/80 p-2.5 sm:p-3.5 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all text-center"
+              >
+                <div className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br ${action.bg} text-white flex items-center justify-center shadow-sm ring-4 ${action.ring} group-hover:scale-105 transition-transform`}>
+                  <Icon className="w-5 h-5" />
+                  {action.badge && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center border-2 border-white shadow-xs">
+                      {action.badge}
+                    </span>
+                  )}
+                </div>
+                <div className="min-w-0 w-full">
+                  <p className="text-[11px] sm:text-xs font-extrabold text-stone-800 leading-tight truncate">
+                    {t(action.label)}
+                  </p>
+                  <p className="text-[10px] text-stone-400 font-medium leading-tight truncate hidden sm:block mt-0.5">
+                    {t(action.sub)}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
+        </section>
+
+        {/* Alternador Rápido no Topo: Painel da Quinta vs. Catálogo */}
+        <div className="grid grid-cols-2 gap-1.5 sm:gap-2 bg-white/95 backdrop-blur-md p-1.5 rounded-2xl sm:rounded-3xl border border-emerald-900/10 shadow-xs max-w-lg mx-auto overflow-hidden">
           <button
             type="button"
-            onClick={() => setActiveHomeTab("catalogo")}
+            onClick={() => { hapticTap("light"); setActiveHomeTab("painel"); }}
+            className={`min-w-0 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
+              activeHomeTab === "painel"
+                ? "bg-gradient-to-r from-emerald-700 via-green-700 to-teal-800 text-white shadow-md shadow-emerald-900/20"
+                : "text-stone-600 hover:text-emerald-800 hover:bg-emerald-50/50"
+            }`}
+          >
+            <span>🏡</span>
+            <span className="truncate">{t("Painel da Quinta")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => { hapticTap("light"); setActiveHomeTab("catalogo"); }}
             className={`min-w-0 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
               activeHomeTab === "catalogo"
                 ? "bg-gradient-to-r from-emerald-700 via-green-700 to-teal-800 text-white shadow-md shadow-emerald-900/20"
                 : "text-stone-600 hover:text-emerald-800 hover:bg-emerald-50/50"
             }`}
           >
-            <Emoji3D emoji="🌱" size="sm" />
-            <span className="truncate sm:hidden">{t("Catálogo")}</span>
-            <span className="truncate hidden sm:inline">{t("Catálogo de Culturas")}</span>
+            <span>🌱</span>
+            <span className="truncate">{t("Catálogo")}</span>
             <span
               className={`shrink-0 text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-black ${
                 activeHomeTab === "catalogo"
@@ -260,29 +341,6 @@ export default function Home() {
               }`}
             >
               {visiblePlants.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveHomeTab("painel")}
-            className={`min-w-0 flex items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-2.5 px-2.5 sm:px-4 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-black transition-all ${
-              activeHomeTab === "painel"
-                ? "bg-gradient-to-r from-emerald-700 via-green-700 to-teal-800 text-white shadow-md shadow-emerald-900/20"
-                : "text-stone-600 hover:text-emerald-800 hover:bg-emerald-50/50"
-            }`}
-          >
-            <Emoji3D emoji="🏡" size="sm" />
-            <span className="truncate sm:hidden">{t("Painel")}</span>
-            <span className="truncate hidden sm:inline">{t("Painel & Resumo")}</span>
-            <span
-              className={`shrink-0 text-[10px] px-1.5 sm:px-2 py-0.5 rounded-full font-black ${
-                activeHomeTab === "painel"
-                  ? "bg-white/20 text-white"
-                  : "bg-amber-100 text-amber-900"
-              }`}
-            >
-              ✨ {t("Quinta")}
             </span>
           </button>
         </div>
@@ -541,58 +599,88 @@ export default function Home() {
         )}
 
         {/* =========================================================================
-            MODO 2: PAINEL DA QUINTA & FERRAMENTAS (Dashboard Completo)
+            MODO 2: PAINEL DA QUINTA & FERRAMENTAS (Ecrã Inicial Vivo & Intuitivo)
             ========================================================================= */}
         {activeHomeTab === "painel" && (
           <div className="space-y-6 animate-in fade-in duration-200">
-            {/* Banner Chamativo para o Catálogo */}
-            <div className="bg-gradient-to-r from-emerald-800 via-green-800 to-teal-900 rounded-3xl p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg border border-white/10">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center text-3xl shrink-0">
-                  🌱
-                </div>
-                <div>
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-emerald-100">
-                    {plants.length || 94} {t("Culturas Disponíveis")}
-                  </span>
-                  <h3 className="text-base sm:text-lg font-black mt-1 leading-tight">
-                    {t("Catálogo de Plantas & Alimentos")}
-                  </h3>
-                  <p className="text-xs text-emerald-200/90 mt-0.5">
-                    {t("Sementeira, colheita, consociações e cuidados mês a mês")}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setActiveHomeTab("catalogo")}
-                  className="px-4 py-2.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-black shadow-md transition-transform active:scale-95"
-                >
-                  {t("Ver no Início ➔")}
-                </button>
-                <Link
-                  to="/catalogo"
-                  className="px-4 py-2.5 rounded-xl bg-emerald-700/80 hover:bg-emerald-700 border border-white/20 text-white text-xs font-black shadow-md transition-transform active:scale-95"
-                >
-                  {t("Página Exclusiva ➔")}
-                </Link>
-              </div>
-            </div>
-
-            {/* Painel Bento Superior: Hero + Clima, Região e Mascote */}
+            {/* Painel Bento Superior: Clima, Região, Destaque e Mascote */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
               <div className="lg:col-span-7 flex flex-col justify-between gap-3">
                 <RegionSummary />
                 <MockupHeroCard />
               </div>
               <div className="lg:col-span-5 flex flex-col justify-between gap-3">
-                <MascotHomeCard />
                 <WeatherCard compact />
+                <MascotHomeCard />
               </div>
             </div>
 
-            {/* Grelha em Destaque: 4 Áreas da App com Imagens Representativas */}
+            {/* Carrossel Horizontal: O Que Semear Este Mês */}
+            {sowNowPlants.length > 0 && (
+              <section aria-label={t("Semear este mês")} className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2 px-0.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-7 h-7 rounded-xl bg-emerald-100 border border-emerald-200/80 flex items-center justify-center text-emerald-700 shrink-0">
+                      <Sprout className="w-4 h-4" />
+                    </div>
+                    <h2 className="text-sm sm:text-base font-black text-stone-800 tracking-tight truncate">
+                      {t("Semear em")} {currentMonthFormatted}
+                    </h2>
+                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 shrink-0">
+                      {sowNowCount}
+                    </span>
+                  </div>
+                  <Link
+                    to="/catalogo"
+                    onClick={() => hapticTap("light")}
+                    className="shrink-0 inline-flex items-center gap-0.5 text-xs font-extrabold text-emerald-700 hover:underline"
+                  >
+                    <span>{t("Ver todas")}</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
+
+                <div className="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide snap-x snap-mandatory">
+                  {sowNowPlants.slice(0, 10).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => { hapticTap("light"); setSelectedPlant(p); }}
+                      className="snap-start shrink-0 w-36 sm:w-40 text-left group rounded-2xl bg-white border border-stone-200/80 overflow-hidden shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-95 transition-all"
+                    >
+                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100">
+                        {p.image_url ? (
+                          <Image
+                            src={p.image_url}
+                            fittingType="fill"
+                            alt={t(p.name)}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-emerald-50">
+                            <Emoji3D item={p} size="lg" />
+                          </div>
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+                        <span className="absolute top-2 left-2 text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600/95 text-white shadow-xs">
+                          🌱 {t("Semear")}
+                        </span>
+                      </div>
+                      <div className="p-2.5">
+                        <p className="text-xs font-extrabold text-stone-800 truncate group-hover:text-emerald-700 transition-colors">
+                          {t(p.name)}
+                        </p>
+                        <p className="text-[10px] text-stone-500 truncate mt-0.5">
+                          {t(p.category)}
+                        </p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Grelha em Destaque: 6 Áreas da App com Imagens Representativas */}
             <HomeExploreGrid />
 
             {/* Painel Interativo: Fase Lunar de Hoje + Centro de Sabedoria Agrícola */}

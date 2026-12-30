@@ -112,22 +112,24 @@ export default function Definicoes() {
             : 'App atualizada automaticamente com as últimas alterações.';
 
   return (
-    <div className="min-h-screen bg-[#f5f7f2] pb-28">
-      <header className="border-b border-stone-200 bg-white/90 backdrop-blur-md sticky top-0 z-20">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-4">
+    <div className="hv-page-surface min-h-screen bg-[#f5f7f2] pb-28">
+      <header className="hv-app-header relative overflow-hidden text-white rounded-b-[28px] sm:rounded-b-[34px] shadow-xl shadow-emerald-950/15 border-b border-emerald-400/15">
+        <div className="pointer-events-none absolute -top-16 -right-12 w-48 h-48 rounded-full bg-emerald-400/15 blur-3xl" />
+        <div className="relative z-10 mx-auto flex max-w-3xl items-center gap-3 px-4 py-4 sm:py-5">
           <Link
             to="/"
+            onClick={() => hapticTap('light')}
             aria-label={t('back')}
-            className="rounded-xl border border-stone-200 p-2.5 text-stone-600 hover:border-emerald-300 transition-colors"
+            className="w-10 h-10 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 flex items-center justify-center text-white backdrop-blur-md active:scale-95 transition-all shrink-0"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="flex items-center gap-2 text-xl font-bold text-stone-800">
-              <Settings2 className="h-5 w-5 text-emerald-700" />
-              {t('settings')}
+            <h1 className="flex items-center gap-2 text-lg sm:text-xl font-black text-white leading-tight">
+              <Settings2 className="h-5 w-5 text-emerald-300 shrink-0" />
+              <span className="truncate">{t('settings')}</span>
             </h1>
-            <p className="mt-0.5 text-xs text-stone-500">{t('subtitle')}</p>
+            <p className="mt-0.5 text-xs text-emerald-100/90 font-medium truncate">{t('subtitle')}</p>
           </div>
         </div>
       </header>

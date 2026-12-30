@@ -134,6 +134,7 @@ html.dark .hv-app-header {
   border-color: rgba(52, 211, 153, 0.18) !important;
 }
 /* Fundos de página claros → verde floresta noturno profundo */
+html.dark .hv-page-surface,
 html.dark .bg-\[\#f5f7f2\],
 html.dark .bg-\[\#f9fbf9\],
 html.dark .bg-\[\#f4f7f4\],
@@ -142,6 +143,7 @@ html.dark .bg-stone-50,
 html.dark .bg-stone-50\/80,
 html.dark .bg-stone-50\/70,
 html.dark .bg-stone-50\/60,
+html.dark .bg-stone-50\/40,
 html.dark .bg-stone-100,
 html.dark .bg-stone-100\/80,
 html.dark .bg-emerald-50\/30,
@@ -150,6 +152,9 @@ html.dark .bg-emerald-50\/50,
 html.dark .bg-emerald-50\/60,
 html.dark .bg-emerald-50\/70 {
   background-color: #0b1914 !important;
+}
+html.dark .hv-page-surface {
+  background-image: linear-gradient(180deg, #07110d 0%, #091611 55%, #07110d 100%) !important;
 }
 /* Cartões e superfícies brancas → ardósia botânica elevada */
 html.dark .bg-white,
@@ -171,6 +176,7 @@ html.dark .bg-emerald-100\/70 {
   background-color: rgba(16, 185, 129, 0.15) !important;
 }
 html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60,
 html.dark .bg-amber-50\/70,
 html.dark .bg-amber-50\/80,
 html.dark .bg-amber-100 {
@@ -197,6 +203,7 @@ html.dark .bg-indigo-50 {
   background-color: rgba(139, 92, 246, 0.16) !important;
 }
 /* Gradientes pastel de fundo de secções */
+html.dark .from-\[\#f3f8f4\],
 html.dark .from-emerald-50,
 html.dark .from-stone-50,
 html.dark .from-amber-50,
@@ -204,8 +211,15 @@ html.dark .from-white {
   --tw-gradient-from: #10221c var(--tw-gradient-from-position) !important;
   --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to) !important;
 }
+html.dark .via-\[\#f7faf7\],
+html.dark .via-emerald-50\/30 {
+  --tw-gradient-via: #0b1914 var(--tw-gradient-via-position) !important;
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-via), var(--tw-gradient-to) !important;
+}
+html.dark .to-\[\#f4f7f3\],
 html.dark .to-white,
 html.dark .to-stone-50,
+html.dark .to-stone-50\/40,
 html.dark .to-emerald-50\/30,
 html.dark .to-emerald-50\/40,
 html.dark .to-teal-50\/30 {

@@ -6,6 +6,7 @@ import React from "react";
 import { Sprout, Sun, Droplets, ChevronRight } from "lucide-react";
 import { Image } from "@/components/ui/image";
 import Emoji3D from "@/components/ui/Emoji3D";
+import { hapticTap } from "@/lib/nativeFeatures";
 
 const MONTH_SHORT = ["", "J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
 
@@ -37,11 +38,10 @@ export default function PlantCard({
   if (compact) {
     return (
       <button
-        onClick={onClick}
-        className="group relative text-left bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-0.5 active:scale-[0.98] transition-all flex flex-col w-full"
+        onClick={() => { hapticTap("light"); onClick?.(); }}
+        className="group relative text-left bg-white rounded-2xl border border-stone-200/80 overflow-hidden shadow-xs hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.97] transition-all flex flex-col w-full"
       >
-        <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: color }} />
-        <div className="relative aspect-square w-full overflow-hidden bg-stone-50 shrink-0">
+        <div className="relative aspect-[4/3] w-full overflow-hidden bg-stone-100 shrink-0">
           {plant.image_url ? (
             <Image
               src={plant.image_url}
@@ -59,43 +59,33 @@ export default function PlantCard({
           )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent pointer-events-none" />
 
-          {/* Badges pequenos */}
-          <div className="absolute top-1.5 left-1.5 flex flex-col gap-1">
-            {isSowNow && (
-              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-600 text-white shadow-xs flex items-center gap-0.5">
-                🌱 <span className="hidden sm:inline">{i18nT("Semear")}</span>
-              </span>
-            )}
-            {isHarvestNow && (
-              <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-amber-500 text-white shadow-xs flex items-center gap-0.5">
-                🧺 <span className="hidden sm:inline">{i18nT("Colher")}</span>
-              </span>
-            )}
-          </div>
-
-          {plant.difficulty && (
-            <span className="absolute top-1.5 right-1.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-black/50 text-white backdrop-blur-xs">
-              {i18nT(plant.difficulty)}
+          {/* 1 única etiqueta sazonal limpa sobre a foto */}
+          {isSowNow ? (
+            <span className="absolute top-2 left-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-600/95 text-white shadow-xs backdrop-blur-xs">
+              🌱 {i18nT("Semear")}
             </span>
-          )}
-
-          {/* Emoji 3D representativo sobre a imagem */}
-          <div className="absolute bottom-1.5 right-1.5">
-            <Emoji3D item={plant} size="sm" badge />
-          </div>
+          ) : isHarvestNow ? (
+            <span className="absolute top-2 left-2 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/95 text-white shadow-xs backdrop-blur-xs">
+              🧺 {i18nT("Colher")}
+            </span>
+          ) : null}
         </div>
 
-        <div className="p-2.5 flex-1 flex flex-col justify-between min-w-0">
+        <div className="p-2.5 sm:p-3 flex-1 flex flex-col justify-between gap-1.5 min-w-0">
           <div>
             <h3 className="font-extrabold text-stone-800 text-xs sm:text-sm leading-tight truncate group-hover:text-emerald-700 transition-colors">
               {i18nT(plant.name)}
             </h3>
-            <span
-              className="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full mt-1 truncate max-w-full"
-              style={{ backgroundColor: color + "1a", color }}
-            >
+            <p className="text-[10px] sm:text-[11px] font-semibold text-stone-500 truncate mt-0.5">
               {i18nT(plant.category)}
+            </p>
+          </div>
+          <div className="flex items-center justify-between gap-1 pt-1 border-t border-stone-100 text-[10px] text-stone-500 font-semibold">
+            <span className="inline-flex items-center gap-0.5 truncate">
+              <Sun className="w-3 h-3 text-amber-500 shrink-0" />
+              <span className="truncate">{i18nT(plant.sun_requirements || "Sol")}</span>
             </span>
+            <ChevronRight className="w-3.5 h-3.5 text-stone-300 group-hover:text-emerald-600 shrink-0 transition-colors" />
           </div>
         </div>
       </button>
@@ -104,7 +94,7 @@ export default function PlantCard({
 
   return (
     <button
-      onClick={onClick}
+      onClick={() => { hapticTap("light"); onClick?.(); }}
       className="group relative text-left bg-white rounded-3xl border border-stone-200/90 overflow-hidden shadow-sm hover:shadow-xl hover:border-emerald-300/80 hover:-translate-y-1 transition-all duration-300 active:scale-[0.99] flex flex-col w-full"
     >
       {/* Topo com Imagem */}
@@ -156,7 +146,7 @@ export default function PlantCard({
           </div>
         )}
 
-        {/* Título, Categoria e Emoji 3D sobre a imagem */}
+        {/* Título e Categoria limpos sobre a imagem */}
         <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
           <div className="min-w-0">
             <span
@@ -169,7 +159,6 @@ export default function PlantCard({
               {i18nT(plant.name)}
             </h3>
           </div>
-          <Emoji3D item={plant} size="md" badge />
         </div>
       </div>
 
