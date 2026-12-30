@@ -92,7 +92,7 @@ export default function UniversalPruningGuideModal({
 
           <div className={is3D && !canAccessPruning3D || !is3D && !canAccessPruning2D ? "filter blur-md pointer-events-none select-none opacity-30 space-y-5" : "space-y-5"}>
           {activeTab === "cut_angle" && <div className="space-y-4">
-              {is3D ? <Poda3DViewer diagramType="cup_shape" name="Ângulo de Corte a 45°" /> : <CutAngleDiagram cutAngle="Bisel oblíquo a 45° com inclinação descendente oposta à gema" cutHeight="5 a 7 mm acima do gomo voltado para o exterior" />}
+              {is3D ? <Poda3DViewer poda={{ id: "cut_angle", name: "Ângulo de Corte a 45°" }} diagramType="cup_shape" name="Ângulo de Corte a 45°" /> : <CutAngleDiagram cutAngle="Bisel oblíquo a 45° com inclinação descendente oposta à gema" cutHeight="5 a 7 mm acima do gomo voltado para o exterior" />}
 
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2 text-xs leading-relaxed text-emerald-950">
                 <h5 className="font-bold text-sm text-emerald-900 flex items-center gap-1.5">
@@ -130,7 +130,7 @@ export default function UniversalPruningGuideModal({
             </div>}
 
           {activeTab === "thinning" && <div className="space-y-4 text-xs text-stone-700 leading-relaxed">
-              {is3D ? <Monda3DViewer diagramType="root_thinning" name="Desbaste de Sementeira" spacingCm="5 a 10 cm" /> : null}
+              {is3D ? <Monda3DViewer monda={{ id: "monda_cenoura", name: "Desbaste de Sementeira" }} diagramType="root_thinning" name="Desbaste de Sementeira" spacingCm="5 a 10 cm" /> : null}
 
               <div className="bg-lime-50/70 border border-lime-200 rounded-2xl p-4 space-y-2">
                 <h5 className="font-bold text-lime-900 text-sm flex items-center gap-2">
@@ -165,7 +165,7 @@ export default function UniversalPruningGuideModal({
             </div>}
 
           {activeTab === "suckers" && <div className="space-y-4 text-xs text-stone-700 leading-relaxed">
-              {is3D ? <Monda3DViewer diagramType="solanaceae_sucker" name="Desladroamento Axilar a 45°" /> : null}
+              {is3D ? <Monda3DViewer monda={{ id: "monda_tomateiro", name: "Desladroamento Axilar a 45°" }} diagramType="solanaceae_sucker" name="Desladroamento Axilar a 45°" /> : null}
 
               <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-2">
                 <h5 className="font-bold text-emerald-900 text-sm flex items-center gap-2">

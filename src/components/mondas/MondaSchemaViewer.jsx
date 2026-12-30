@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Scissors, Sprout, CheckCircle2, XCircle, Lightbulb, Ruler, Utensils, Sparkles, Box, Layers, Lock } from "lucide-react";
 import { MONDA_SCHEMAS } from "@/lib/pruningThinningSchemas";
 import Monda3DViewer from "./Monda3DViewer";
+import Poda2DIllustration from "@/components/podas/Poda2DIllustration";
 import { useSubscription } from "@/lib/subscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 
@@ -303,7 +304,7 @@ export default function MondaSchemaViewer({
 
       {viewDimension === "3d" ? <div className="relative rounded-3xl overflow-hidden">
           <div className={!canAccessPruning3D ? "filter blur-md pointer-events-none select-none opacity-30" : ""}>
-            <Monda3DViewer diagramType={schema.diagramType} name={monda?.name} spacingCm={schema.spacingCm} />
+            <Monda3DViewer monda={monda} diagramType={schema.diagramType} name={monda?.name} spacingCm={schema.spacingCm} />
           </div>
           {!canAccessPruning3D && <div className="absolute inset-0 z-10 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
               <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 max-w-sm w-full border border-stone-200 shadow-xl text-center space-y-3 animate-in fade-in zoom-in-95">
@@ -326,11 +327,8 @@ export default function MondaSchemaViewer({
             </div>}
         </div> : <div className="relative rounded-3xl overflow-hidden">
           <div className={!canAccessPruning2D ? "filter blur-md pointer-events-none select-none opacity-30 space-y-4" : "space-y-4"}>
-            {/* 1. Diagrama Vetorial Específico */}
-            {schema.diagramType === "solanaceae_sucker" && <SolanaceaeSuckerDiagram />}
-            {schema.diagramType === "cucurbit_trail" && <CucurbitDiagram name={monda?.name} />}
-            {schema.diagramType === "herb_pinch" && <ApicalPinchDiagram />}
-            {schema.diagramType !== "solanaceae_sucker" && schema.diagramType !== "cucurbit_trail" && schema.diagramType !== "herb_pinch" && <RootThinningDiagram name={monda?.name} spacingCm={schema.spacingCm} />}
+            {/* 1. Ilustração Botânica 2D Realista da Espécie (Antes / Depois) */}
+            <Poda2DIllustration poda={monda} diagramType={schema.diagramType} name={monda?.name} />
           </div>
           {!canAccessPruning2D && <div className="absolute inset-0 z-10 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
               <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 max-w-sm w-full border border-stone-200 shadow-xl text-center space-y-3 animate-in fade-in zoom-in-95">

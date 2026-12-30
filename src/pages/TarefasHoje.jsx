@@ -489,11 +489,13 @@ export default function TarefasHoje() {
                 </div>
               ) : active3DModal.type === "poda" ? (
                 <Poda3DViewer
+                  poda={{ id: active3DModal.id, name: active3DModal.name }}
                   diagramType={active3DModal.diagramType}
                   name={active3DModal.name}
                 />
               ) : (
                 <Monda3DViewer
+                  monda={{ id: active3DModal.id, name: active3DModal.name }}
                   diagramType={active3DModal.diagramType}
                   name={active3DModal.name}
                   spacingCm={active3DModal.spacingCm}
