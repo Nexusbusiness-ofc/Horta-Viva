@@ -8,8 +8,49 @@ import { getSpeciesVisual } from "./podaSpeciesVisuals";
 
 const MODEL_BASE = `${import.meta.env.BASE_URL}models/podas/`;
 
+const EXACT_GLB_BY_ID = {
+  // Mondas (22 modelos únicos criados no Blender 5.2!)
+  monda_cenoura: "monda_cenoura.glb",
+  monda_rabanete: "monda_rabanete.glb",
+  monda_beterraba: "monda_beterraba.glb",
+  monda_nabo: "monda_nabo.glb",
+  monda_alface: "monda_alface.glb",
+  monda_espinafre: "monda_espinafre.glb",
+  monda_rucula: "monda_rucula.glb",
+  monda_acelga: "monda_acelga.glb",
+  monda_alho: "monda_alho.glb",
+  monda_alho_porro: "monda_alho_porro.glb",
+  monda_cebola: "monda_cebola.glb",
+  monda_tomateiro: "solanaceae.glb",
+  monda_pimenteiro: "monda_pimenteiro.glb",
+  monda_beringela: "monda_beringela.glb",
+  monda_curgete: "monda_curgete.glb",
+  monda_abobora: "monda_abobora.glb",
+  monda_melao: "monda_melao.glb",
+  monda_milho: "monda_milho.glb",
+  monda_favas: "monda_favas.glb",
+  monda_couve: "monda_couve.glb",
+  monda_salsa: "monda_salsa.glb",
+  monda_manjericao: "monda_manjericao.glb",
+  // Podas especiais
+  poda_lavanda: "lavender_mound.glb",
+  poda_figueira: "fig_tree.glb",
+  poda_roseira: "rose_shrub.glb",
+  poda_hortensia: "hydrangea_shrub.glb",
+  poda_oliveira: "olive_gnarled.glb",
+  poda_oliveira_desladroamento: "olive_gnarled.glb",
+  poda_vinha_inverno: "grapevine_cordon.glb",
+  poda_vinha_verde: "grapevine_cordon.glb",
+  poda_framboesa: "berry_canes.glb",
+  poda_mirtilo: "berry_canes.glb",
+  poda_laranjeira: "citrus_dome.glb",
+  poda_limoeiro: "citrus_dome.glb",
+  poda_clementineira: "citrus_dome.glb",
+};
+
 function pickGlbFile(visual, modelMode) {
   if (modelMode === "cut_angle") return "cut_angle_detail.glb";
+  if (visual?.id && EXACT_GLB_BY_ID[visual.id]) return EXACT_GLB_BY_ID[visual.id];
   switch (visual.archetype) {
     case "citrus_dome":
       return "citrus_dome.glb";
@@ -28,11 +69,22 @@ function pickGlbFile(visual, modelMode) {
     case "rose_shrub":
       return "rose_shrub.glb";
     case "hydrangea_shrub":
-    case "lavender_mound":
       return "hydrangea_shrub.glb";
+    case "lavender_mound":
+      return "lavender_mound.glb";
     case "root_row":
     case "allium_row":
-      return "root_row.glb";
+      return "monda_cenoura.glb";
+    case "brassica":
+      return "monda_couve.glb";
+    case "leaf_greens":
+      return "monda_alface.glb";
+    case "cucurbit":
+      return "monda_curgete.glb";
+    case "legume_cereal":
+      return "monda_milho.glb";
+    case "herb_bush":
+      return "monda_manjericao.glb";
     default:
       return "cup_tree.glb";
   }
@@ -330,10 +382,13 @@ export default function Poda3DViewer({
             const mat = m.clone();
             const matName = mat.name || "";
 
+    // Se for modelo dedicado de monda (cada espécie já tem a sua cor exata do Blender), usa cor real do ficheiro
             if (matName.includes("MAT_LEAF") && !matName.includes("PRUNE")) {
               mat.side = THREE.DoubleSide;
-              const isLight = matName.includes("LIGHT") || matName.includes("HI") || matName.includes("SILVER");
-              mat.color.set(isLight ? visual.leafLight : visual.leafColor);
+              if (!glbFile.startsWith("monda_") && glbFile !== "lavender_mound.glb") {
+                const isLight = matName.includes("LIGHT") || matName.includes("HI") || matName.includes("SILVER");
+                mat.color.set(isLight ? visual.leafLight : visual.leafColor);
+              }
               mat.roughness = 0.44;
             } else if (matName.includes("PRUNE_LEAF")) {
               mat.side = THREE.DoubleSide;
@@ -353,10 +408,19 @@ export default function Poda3DViewer({
               mat.emissiveIntensity = 1.6;
               mat.roughness = 0.2;
               cutMats.push(mat);
-            } else if (matName.includes("FRUIT") || matName.includes("OLIVE") || matName.includes("GRAPE") || matName.includes("TOMATO") || matName.includes("CARROT") || matName.includes("ROSE_BLOOM") || matName.includes("HYD_BLOOM")) {
+            } else if (!glbFile.startsWith("monda_") && glbFile !== "lavender_mound.glb" && (matName.includes("FRUIT") || matName.includes("OLIVE") || matName.includes("GRAPE") || matName.includes("TOMATO") || matName.includes("CARROT") || matName.includes("ROSE_BLOOM") || matName.includes("HYD_BLOOM"))) {
               mat.color.set(visual.fruitColor);
               mat.roughness = 0.25;
               mat.metalness = 0.05;
+            } else if (matName.includes("MAT_STALK") || matName.includes("MAT_ROOT_BODY") || matName.includes("MAT_ROOT_CAP")) {
+              // Preserva cores bicolores autênticas do Blender (ex.: nabo branco+roxo, acelga vermelha, alho branco)
+              mat.roughness = 0.42;
+            } else if (matName.includes("MAT_BED_WOOD")) {
+              mat.map = barkTex;
+              mat.color.set("#ffffff");
+              mat.roughness = 0.88;
+            } else if (matName.includes("MAT_SOIL")) {
+              mat.roughness = 0.95;
             } else if (matName.includes("BARK") || matName.includes("WOOD") || matName.includes("CANE") || matName.includes("HYD_STEM")) {
               mat.map = barkTex;
               mat.color.set("#ffffff");
