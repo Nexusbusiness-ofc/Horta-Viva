@@ -90,6 +90,11 @@ export default function PodaMondaAIModal({
           data = await analyzePodaMondaWithGemini(image, userPreference);
         } catch (geminiErr) {
           console.warn("Gemini indisponível em Podas/Mondas, a usar análise local:", geminiErr);
+          toast({
+            variant: "destructive",
+            title: "Gemini falhou — usada análise local",
+            description: String(geminiErr?.message || geminiErr)
+          });
           data = await analyzePodaMondaLocally(image, userPreference);
         }
       } else {
@@ -159,8 +164,8 @@ Pergunta: ${textToSend}`;
       if (hasGeminiApiKey()) {
         try {
           reply = await askGeminiAboutPhoto(image, systemPrompt);
-        } catch {
-          reply = answerPhotoQuestionLocally(textToSend, { name: result?.plant_name, subject_type: "planta", action_treatment: result?.cautions_and_healing, when_to_harvest: result?.season_timing_advice, immediate_actions: result?.what_to_do });
+        } catch (geminiErr) {
+          reply = `⚠️ **Erro ao contactar o Gemini:** ${String(geminiErr?.message || geminiErr)}\n\n` + answerPhotoQuestionLocally(textToSend, { name: result?.plant_name, subject_type: "planta", action_treatment: result?.cautions_and_healing, when_to_harvest: result?.season_timing_advice, immediate_actions: result?.what_to_do });
         }
       } else {
         reply = answerPhotoQuestionLocally(textToSend, { name: result?.plant_name, subject_type: "planta", action_treatment: result?.cautions_and_healing, when_to_harvest: result?.season_timing_advice, immediate_actions: result?.what_to_do });

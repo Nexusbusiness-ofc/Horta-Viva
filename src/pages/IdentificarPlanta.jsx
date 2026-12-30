@@ -234,6 +234,12 @@ export default function IdentificarPlanta() {
   const navigate = useNavigate();
   useEffect(() => {
     cachedList("farmanimals", () => base44.entities.FarmAnimal.list()).then(setFarmAnimals).catch(() => {});
+    const syncKey = () => {
+      setHasCloudKey(hasGeminiApiKey());
+      setGeminiKeyInput(getGeminiApiKey());
+    };
+    window.addEventListener("hortaviva_gemini_key_changed", syncKey);
+    return () => window.removeEventListener("hortaviva_gemini_key_changed", syncKey);
   }, []);
   const handleFile = e => {
     const file = e.target.files?.[0];
@@ -260,6 +266,11 @@ export default function IdentificarPlanta() {
           usedMode = "gemini";
         } catch (geminiErr) {
           console.warn("Gemini Vision indisponível, a usar IA visual local:", geminiErr);
+          toast({
+            variant: "destructive",
+            title: "Gemini Vision falhou — usado modo local aproximado",
+            description: String(geminiErr?.message || geminiErr)
+          });
           aiResult = await identifyWithLocalAI(image, farmAnimals);
           usedMode = "local_fallback";
         }
@@ -441,26 +452,26 @@ export default function IdentificarPlanta() {
             </div>
           </div>}
 
-        {/* Barra de Estado do Motor de IA + Configuração Opcional de Chave Gemini */}
-        <div className="bg-white/90 rounded-2xl border border-teal-200/70 px-4 py-2.5 shadow-2xs space-y-2.5">
+        {/* Barra de Estado do Motor de IA + Configuração de Chave Gemini */}
+        <div className={`rounded-2xl border px-4 py-2.5 shadow-2xs space-y-2.5 ${hasCloudKey ? "bg-emerald-50/80 border-emerald-200/80" : "bg-amber-50/90 border-amber-300/80"}`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-xs">
-              <span className="w-6 h-6 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${hasCloudKey ? "bg-emerald-100 text-emerald-700" : "bg-amber-200 text-amber-800"}`}>
                 <Cpu className="w-3.5 h-3.5" />
               </span>
-              <span className="font-bold text-stone-700">
+              <span className="font-bold text-stone-800">
                 {hasCloudKey
-                  ? i18nT("Motor ativo: Google Gemini Vision + IA Local Offline ✅")
-                  : i18nT("Motor ativo: IA Visual no Dispositivo (Funciona sem internet) ✅")}
+                  ? i18nT("Google Gemini Vision ativo (máxima precisão) ✅")
+                  : i18nT("Modo local offline aproximado — ativa a chave Gemini para identificação exata")}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowKeyConfig(prev => !prev)}
-              className="text-[11px] font-bold text-teal-700 hover:text-teal-800 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 border border-teal-200/70 transition-colors"
+              className={`text-[11px] font-bold inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border transition-colors ${hasCloudKey ? "text-emerald-800 bg-white border-emerald-200 hover:bg-emerald-100" : "text-amber-950 bg-amber-300 border-amber-400 hover:bg-amber-400"}`}
             >
               <KeyRound className="w-3 h-3" />
-              <span>{hasCloudKey ? i18nT("Gerir chave Gemini") : i18nT("Modo Gemini Avançado (opcional)")}</span>
+              <span>{hasCloudKey ? i18nT("Gerir chave Gemini") : i18nT("Ativar Gemini IA")}</span>
             </button>
           </div>
           {showKeyConfig && (
@@ -1014,8 +1025,8 @@ Usa sempre a fotografia como contexto. Distingue o que é visível do que exige 
       if (hasGeminiApiKey()) {
         try {
           answer = await askGeminiAboutPhoto(image, systemPrompt);
-        } catch {
-          answer = answerPhotoQuestionLocally(trimmed, result);
+        } catch (geminiErr) {
+          answer = `⚠️ **Erro ao contactar o Gemini:** ${String(geminiErr?.message || geminiErr)}\n\n` + answerPhotoQuestionLocally(trimmed, result);
         }
       } else {
         answer = answerPhotoQuestionLocally(trimmed, result);

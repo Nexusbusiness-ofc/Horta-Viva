@@ -1,11 +1,12 @@
 import { readRegionalPreferences } from '@/lib/regionalPreferences';
 import { useI18n } from "@/lib/I18nContext";
 import React, { useState, useRef, useEffect } from "react";
-import { Sparkles, Send, Loader2, Camera } from "lucide-react";
+import { Sparkles, Send, Loader2, Camera, KeyRound } from "lucide-react";
 import { Link } from "react-router-dom";
-import { askGeminiAgriculturalAI, hasGeminiApiKey } from "@/api/geminiClient";
+import { askGeminiAgriculturalAI, hasGeminiApiKey, getGeminiApiKey, setGeminiApiKey } from "@/api/geminiClient";
 import { useSubscription, incrementAIUsage, PLUS_AI_LIMIT, FREE_AI_LIMIT } from "@/lib/subscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
+import { useToast } from "@/components/ui/use-toast";
 export default function AIAssistant({
   query,
   plants,
@@ -18,7 +19,19 @@ export default function AIAssistant({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [showKeyBox, setShowKeyBox] = useState(false);
+  const [keyInput, setKeyInput] = useState(() => getGeminiApiKey());
+  const [geminiActive, setGeminiActive] = useState(() => hasGeminiApiKey());
+  const { toast } = useToast();
   const scrollRef = useRef(null);
+  useEffect(() => {
+    const syncKey = () => {
+      setGeminiActive(hasGeminiApiKey());
+      setKeyInput(getGeminiApiKey());
+    };
+    window.addEventListener("hortaviva_gemini_key_changed", syncKey);
+    return () => window.removeEventListener("hortaviva_gemini_key_changed", syncKey);
+  }, []);
   const {
     isUltra,
     isPro,
@@ -66,29 +79,30 @@ export default function AIAssistant({
         timeZone: readRegionalPreferences().timeZone,
         month: "long"
       });
+      const normalize = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
       const plantContext = buildContext();
-      const prompt = `És um assistente especializado em hortas e agricultura na região configurada pelo utilizador. O mês atual é ${currentMonth}.
+      const prompt = `És o Engenheiro Agrónomo da Horta Viva especializado em hortas e agricultura na região configurada pelo utilizador. O mês atual é ${currentMonth}.
 
 Base de dados de plantas disponíveis na horta:
 ${plantContext}
 
 Pergunta do utilizador: "${question}"
 
-Responde de forma clara, prática e direta na língua configurada na app. Se a pergunta for sobre o que plantar agora, usa os dados acima para recomendar plantas cujos meses de sementeira ou plantação incluem o mês atual. Se for sobre uma planta específica, dá instruções práticas. Se não souberes exactamente, usa o teu conhecimento geral sobre hortas em Portugal. Sê conciso mas completo.`;
+Responde diretamente à pergunta específica do utilizador, de forma clara, prática e completa na língua configurada na app. Usa os dados acima quando aplicável e complementa com conhecimento agronómico fiável.`;
       let res = "";
       if (hasGeminiApiKey()) {
         res = await askGeminiAgriculturalAI(prompt);
       } else {
         const currentMonthNum = new Date().getMonth() + 1;
-        const qLower = question.toLowerCase();
-        const matched = (plants || []).find(p => qLower.includes((p.name || "").toLowerCase()));
+        const qLower = normalize(question);
+        const matched = (plants || []).find(p => qLower.includes(normalize(p.name)));
         if (matched) {
-          res = `🌱 **${matched.name}** (${matched.category || "Hortícola"}):\n\n• **Sementeira (meses):** ${(matched.sow_months || []).join(", ") || "—"}\n• **Plantação (meses):** ${(matched.plant_months || []).join(", ") || "—"}\n• **Colheita (meses):** ${(matched.harvest_months || []).join(", ") || "—"}\n• **Sol:** ${matched.sun_requirements || "Sol pleno"}\n• **Rega:** ${matched.water_requirements || "Moderada"}\n• **Instruções:** ${matched.sow_instructions || matched.plant_instructions || "Manter solo fértil e regado."}\n• **Armazenamento:** ${matched.storage_instructions || "Guardar em local fresco e seco."}`;
-        } else if (/este mês|agora|plantar|semear|época/.test(qLower)) {
+          res = `🌱 **${matched.name}** (${matched.category || "Hortícola"}):\n\n• **Sementeira (meses):** ${(matched.sow_months || []).join(", ") || "—"}\n• **Plantação (meses):** ${(matched.plant_months || []).join(", ") || "—"}\n• **Colheita (meses):** ${(matched.harvest_months || []).join(", ") || "—"}\n• **Sol:** ${matched.sun_requirements || "Sol pleno"}\n• **Rega:** ${matched.water_requirements || "Moderada"}\n• **Instruções:** ${matched.sow_instructions || matched.plant_instructions || "Manter solo fértil e regado."}\n• **Armazenamento:** ${matched.storage_instructions || "Guardar em local fresco e seco."}\n\n💡 *Ativa a chave Gemini (ícone 🔑 acima) para respostas livres sobre qualquer pergunta.*`;
+        } else if (/este mes|agora|plantar|semear|epoca/.test(qLower)) {
           const sowNow = (plants || []).filter(p => (p.sow_months || []).includes(currentMonthNum)).slice(0, 8);
           res = `📅 **Sugestões para ${currentMonth}:**\n\n${sowNow.map(p => `• ${p.emoji || "🌱"} **${p.name}** (${p.category || "Horta"}) — ${p.water_requirements || "Rega moderada"}`).join("\n")}\n\n💡 *Carrega em qualquer cultura no Catálogo para ver o plano completo.*`;
         } else {
-          res = "🌱 Estou em modo local offline! Pergunta-me pelo **nome de uma cultura** (ex.: *Como plantar tomate?*, *Como armazenar cebola?*) ou pergunta **«O que devo plantar este mês?»**. Para respostas livres sobre qualquer tema, podes também adicionar uma chave Gemini opcional no **Identificador IA**.";
+          res = "⚠️ **A IA Google Gemini ainda não está ativa neste dispositivo.**\n\nSem a chave Gemini, só consigo procurar fichas pelo nome exato da planta (ex.: *tomate*, *alface*, *cebola*) ou dizer o que plantar este mês.\n\nClica no botão **🔑 Gemini** no topo deste chat para colares a tua chave da Google AI Studio e obteres respostas completas a qualquer pergunta!";
         }
       }
       setMessages(prev => [...prev, {
@@ -99,19 +113,11 @@ Responde de forma clara, prática e direta na língua configurada na app. Se a p
         incrementAIUsage();
       }
     } catch (e) {
-      const qLower = question.toLowerCase();
-      const matched = (plants || []).find(p => qLower.includes(p.name.toLowerCase()));
-      if (matched) {
-        setMessages(prev => [...prev, {
-          role: "assistant",
-          text: `🌱 **${matched.name}** (${matched.category || "Hortícola"}):\n\n• **Sementeira:** ${(matched.sow_months || []).join(", ") || "—"}\n• **Plantação:** ${(matched.plant_months || []).join(", ") || "—"}\n• **Colheita:** ${(matched.harvest_months || []).join(", ") || "—"}\n• **Sol:** ${matched.sun_requirements || "Sol pleno"}\n• **Rega:** ${matched.water_requirements || "Moderada"}\n• **Dicas:** ${matched.sow_instructions || matched.plant_instructions || "Manter solo fértil e regado."}\n\n💡 *Dica: Podes também identificar plantas e animais por foto abrindo o Identificador IA no topo!*`
-        }]);
-      } else {
-        setMessages(prev => [...prev, {
-          role: "assistant",
-          text: "Não foi possível contactar a IA da Horta Viva neste momento. Podes perguntar diretamente pelo nome de uma planta (ex.: Tomate, Alface ou Fava) e consultar a respetiva ficha de cultivo."
-        }]);
-      }
+      const errDetail = String(e?.message || e);
+      setMessages(prev => [...prev, {
+        role: "assistant",
+        text: `⚠️ **Erro ao contactar a IA Google Gemini:**\n${errDetail}\n\nVerifica a ligação à internet ou confirma a tua chave clicando em **🔑 Gemini** no topo deste chat.`
+      }]);
     } finally {
       setLoading(false);
     }
@@ -145,12 +151,53 @@ Responde de forma clara, prática e direta na língua configurada na app. Se a p
               {remainingFreeAI > 0 ? <span>{i18nT(remainingFreeAI)}{i18nT(" de ")}{i18nT(FREE_AI_LIMIT)}{i18nT(" chats grátis")}</span> : <span className="font-bold text-amber-200">{i18nT("Planos (1,99€)")}</span>}
             </button>}
 
+          <button type="button" onClick={() => setShowKeyBox(v => !v)} className={`flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl transition-all shadow-sm ${geminiActive ? "bg-emerald-400/30 text-white hover:bg-emerald-400/40" : "bg-amber-400 text-emerald-950 hover:bg-amber-300"}`} title={i18nT("Configurar chave da API Google Gemini")}>
+            <KeyRound className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">{geminiActive ? i18nT("Gemini ✓") : i18nT("Ativar Gemini")}</span>
+          </button>
+
           <Link to="/identificar" className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-3 py-1 rounded-xl transition-all shadow-sm" title={i18nT("Identificador IA (plantas e animais por foto)")}>
             <Camera className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">{i18nT("Foto")}</span>
           </Link>
         </div>
       </div>
+
+      {/* Configuração rápida da chave Gemini */}
+      {showKeyBox && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setGeminiApiKey(keyInput);
+            const active = hasGeminiApiKey();
+            setGeminiActive(active);
+            setShowKeyBox(false);
+            toast({
+              title: active ? "Chave Gemini ativa ✅" : "Chave Gemini removida",
+              description: active ? "O chat e a identificação por foto passam a usar a API oficial do Google Gemini." : "O chat voltou ao modo local."
+            });
+          }}
+          className="flex flex-col sm:flex-row gap-2 px-4 py-2.5 bg-emerald-50/90 border-b border-emerald-200/80"
+        >
+          <input
+            type="password"
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            placeholder={i18nT("Cola aqui a tua chave Gemini (AIza...)...")}
+            className="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs text-stone-800 outline-none focus:ring-2 focus:ring-emerald-400"
+          />
+          <div className="flex gap-1.5">
+            <button type="submit" className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3 py-1.5">
+              {i18nT("Guardar")}
+            </button>
+            {geminiActive && (
+              <button type="button" onClick={() => { setKeyInput(""); setGeminiApiKey(""); setGeminiActive(false); setShowKeyBox(false); }} className="rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 text-xs font-bold px-3 py-1.5">
+                {i18nT("Limpar")}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
 
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-[200px]">

@@ -18,18 +18,36 @@ export function setGeminiApiKey(key) {
   } else {
     localStorage.setItem(GEMINI_KEY_STORAGE, key.trim());
   }
+  window.dispatchEvent(new CustomEvent("hortaviva_gemini_key_changed"));
 }
 
 export function hasGeminiApiKey() {
   return Boolean(getGeminiApiKey());
 }
 
-const GEMINI_MODELS = ["gemini-2.5-flash", "gemini-2.0-flash"];
+// Mantém compatibilidade com os modelos da versão web (3.6 Flash) e fallback automático para os modelos ativos
+const GEMINI_MODELS = [
+  "gemini-3.6-flash",
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+];
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 function getApiUrl(model, apiKey) {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+}
+
+function extractCandidateText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return "";
+  // Ignorar blocos internos de raciocínio ("thought: true") devolvidos por modelos Gemini Flash recentes
+  const answerParts = parts.filter((p) => !p?.thought && typeof p?.text === "string");
+  if (answerParts.length > 0) {
+    return answerParts.map((p) => p.text).join("\n").trim();
+  }
+  return parts.map((p) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim();
 }
 
 async function generateContent(payload) {
@@ -40,22 +58,32 @@ async function generateContent(payload) {
     throw err;
   }
 
-  const regionalPayload = { ...payload, systemInstruction: { parts: [
-    ...(payload.systemInstruction?.parts || []), { text: getRegionalAIContext() },
-  ] } };
+  const regionalPayload = {
+    ...payload,
+    systemInstruction: {
+      parts: [
+        ...(payload.systemInstruction?.parts || []),
+        { text: getRegionalAIContext() },
+      ],
+    },
+  };
+
   let lastError = null;
 
   for (const model of GEMINI_MODELS) {
+    let bodyToSend = regionalPayload;
+    let strippedSchema = false;
+
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
         const response = await fetch(getApiUrl(model, apiKey), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(regionalPayload),
+          body: JSON.stringify(bodyToSend),
         });
 
         if (response.ok) {
-          return response.json();
+          return await response.json();
         }
 
         const errText = await response.text();
@@ -64,19 +92,43 @@ async function generateContent(payload) {
           detail = JSON.parse(errText)?.error?.message || errText;
         } catch {}
 
-        const transient = [429, 500, 502, 503, 504].includes(response.status);
         lastError = new Error(`Erro na API Google Gemini (${response.status}): ${detail}`);
 
+        // Chave inválida ou sem permissão — não vale a pena testar outros modelos
+        if (response.status === 401 || (response.status === 403 && /api key|expired|invalid|permission/i.test(detail))) {
+          throw lastError;
+        }
+
+        // Se o modelo rejeitar responseSchema estrito, tenta de novo mantendo JSON livre
+        if (
+          response.status === 400 &&
+          !strippedSchema &&
+          bodyToSend?.generationConfig?.responseSchema
+        ) {
+          strippedSchema = true;
+          const { responseSchema: _ignored, ...restGenConfig } = bodyToSend.generationConfig;
+          bodyToSend = { ...bodyToSend, generationConfig: restGenConfig };
+          continue;
+        }
+
+        // Se o modelo não existir (404), salta logo para o próximo fallback sem esperar
+        if (response.status === 404 || response.status === 400) {
+          break;
+        }
+
+        const transient = [429, 500, 502, 503, 504].includes(response.status);
         if (transient && attempt === 0) {
           await wait(700);
           continue;
         }
-
         break;
       } catch (error) {
         lastError = error;
+        if (error?.message?.includes("(401)") || error?.message?.includes("(403)")) {
+          throw error;
+        }
         if (attempt === 0) {
-          await wait(700);
+          await wait(500);
           continue;
         }
       }
@@ -139,24 +191,60 @@ export async function fileToBase64(file) {
   });
 }
 
-/**
- * Limpa blocos de código markdown (```json ... ```) se o modelo os incluir
- */
 function cleanJsonText(raw) {
   if (!raw) return "{}";
   let cleaned = raw.trim();
   if (cleaned.startsWith("```")) {
     cleaned = cleaned.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
   }
+  const firstBrace = cleaned.indexOf("{");
+  const lastBrace = cleaned.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
+  }
   return cleaned.trim();
 }
 
 /**
- * Identifica uma planta a partir de uma fotografia através do Google Gemini Vision
- * @param {File|Blob} file Ficheiro da foto capturada ou selecionada
- * @param {string} prompt Instruções detalhadas de botânica
- * @param {object} [schema] Esquema JSON estrito para structured output
+ * Testa rapidamente se a chave da API Google Gemini está funcional.
  */
+export async function testGeminiApiKey(candidateKey) {
+  const prev = getGeminiApiKey();
+  const target = (candidateKey ?? prev).trim();
+  if (!target) throw new Error("Insere uma chave da API Gemini válida.");
+  try {
+    const response = await fetch(getApiUrl("gemini-flash-latest", target), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
+        generationConfig: { maxOutputTokens: 8 },
+      }),
+    });
+    if (response.ok) return true;
+    const txt = await response.text();
+    let detail = txt;
+    try {
+      detail = JSON.parse(txt)?.error?.message || txt;
+    } catch {}
+    // Fallback rápido para gemini-2.5-flash se o alias não estiver disponível
+    if (response.status === 404) {
+      const r2 = await fetch(getApiUrl("gemini-2.5-flash", target), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
+          generationConfig: { maxOutputTokens: 8 },
+        }),
+      });
+      if (r2.ok) return true;
+    }
+    throw new Error(`Chave recusada (${response.status}): ${detail}`);
+  } catch (err) {
+    throw err;
+  }
+}
+
 export async function identifyPlantWithGemini(file, prompt, schema) {
   if (!getGeminiApiKey()) {
     const err = new Error("Chave da API Google Gemini não configurada.");
@@ -175,7 +263,7 @@ export async function identifyPlantWithGemini(file, prompt, schema) {
           { text: prompt },
           {
             inlineData: {
-              mimeType: mimeType,
+              mimeType,
               data: base64,
             },
           },
@@ -190,7 +278,7 @@ export async function identifyPlantWithGemini(file, prompt, schema) {
   };
 
   const data = await generateContent(payload);
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const rawText = extractCandidateText(data);
 
   if (!rawText) {
     throw new Error("A IA do Google não retornou conteúdo para esta fotografia.");
@@ -200,10 +288,6 @@ export async function identifyPlantWithGemini(file, prompt, schema) {
   return JSON.parse(cleaned);
 }
 
-/**
- * Consulta o Assistente Agrícola da Horta Viva via Google Gemini
- * @param {string} prompt Pergunta completa com contexto botânico
- */
 export async function askGeminiAgriculturalAI(prompt) {
   if (!getGeminiApiKey()) {
     const err = new Error("Chave da API Google Gemini não configurada.");
@@ -212,29 +296,20 @@ export async function askGeminiAgriculturalAI(prompt) {
   }
 
   const payload = {
-    contents: [
-      {
-        parts: [{ text: prompt }],
-      },
-    ],
-    generationConfig: {
-      temperature: 0.4,
-    },
+    contents: [{ parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.4 },
   };
 
   const data = await generateContent(payload);
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const rawText = extractCandidateText(data);
 
   if (!rawText) {
     throw new Error("A IA não gerou uma resposta.");
   }
 
-  return rawText.trim();
+  return rawText;
 }
 
-/**
- * Consulta o Gemini sobre uma fotografia, mantendo a imagem no contexto visual.
- */
 export async function askGeminiAboutPhoto(file, prompt) {
   if (!getGeminiApiKey()) {
     const err = new Error("Chave da API Google Gemini não configurada.");
@@ -250,23 +325,18 @@ export async function askGeminiAboutPhoto(file, prompt) {
       {
         parts: [
           { text: prompt },
-          {
-            inlineData: {
-              mimeType,
-              data: base64,
-            },
-          },
+          { inlineData: { mimeType, data: base64 } },
         ],
       },
     ],
     generationConfig: { temperature: 0.35 },
   });
-  const answer = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const answer = extractCandidateText(data);
   if (!answer) {
     throw new Error("A IA não gerou uma resposta para esta fotografia.");
   }
 
-  return answer.trim();
+  return answer;
 }
 
 const PODA_MONDA_SCHEMA = {
@@ -281,18 +351,12 @@ const PODA_MONDA_SCHEMA = {
     visual_assessment: { type: "string" },
     urgency: { type: "string", enum: ["ideal_agora", "pode_esperar", "atencao_epoca_errada"] },
     season_timing_advice: { type: "string" },
-    what_to_do: {
-      type: "array",
-      items: { type: "string" }
-    },
-    how_to_do: {
-      type: "array",
-      items: { type: "string" }
-    },
+    what_to_do: { type: "array", items: { type: "string" } },
+    how_to_do: { type: "array", items: { type: "string" } },
     tools_needed: { type: "string" },
     cut_technique: { type: "string" },
     cautions_and_healing: { type: "string" },
-    pro_tip: { type: "string" }
+    pro_tip: { type: "string" },
   },
   required: [
     "plant_name",
@@ -304,15 +368,10 @@ const PODA_MONDA_SCHEMA = {
     "what_to_do",
     "how_to_do",
     "tools_needed",
-    "cut_technique"
-  ]
+    "cut_technique",
+  ],
 };
 
-/**
- * Analisa uma fotografia de poda ou monda através do Google Gemini Vision
- * @param {File|Blob} file Ficheiro da fotografia dos ramos ou sementeira
- * @param {"poda"|"monda"|"auto"} userPreference Preferência indicada pelo utilizador
- */
 export async function analyzePodaMondaWithGemini(file, userPreference = "auto") {
   if (!getGeminiApiKey()) {
     const err = new Error("Chave da API Google Gemini não configurada.");
@@ -335,18 +394,15 @@ ${preferenceText}.
 
 A TUA MISSÃO É FORNECER UMA AVALIAÇÃO VISUAL PRÁTICA, DISTINGUINDO OBSERVAÇÕES DE HIPÓTESES:
 1. IDENTIFICAR a planta/árvore visível (ex.: Laranjeira, Macieira, Oliveira, Tomateiro, Videira, Pereira, Couve, etc.).
-2. CONFIRMAR a operação adequada:
-   - Se for 'poda' (ou a foto mostrar ramos, ladrões, copas densas ou ramos secos) -> define operation_type="poda".
-   - Se for 'monda' (ou a foto mostrar muitos frutos juntos no ramo, flores aglomeradas ou sementeiras densas) -> define operation_type="monda".
-   - No campo user_preference_match, valida a escolha do utilizador de forma cordial e explica a tua concordância ou reorientação agronómica.
-3. VISUAL_ASSESSMENT: Diagnóstico minucioso do que está na foto (ramos em cruzamento, ramos ladrões verticais sem gomos de flor, frutos aglomerados a tocar-se, folhagem a tapar a luz solar direta).
-4. URGÊNCIA & ÉPOCA: Usa o contexto regional do sistema e a fase observada. Não assumes Portugal nem transportes os meses portugueses para os trópicos. Se faltarem variedade, condições ou fase vegetativa, evita urgência categórica e pede os dados em falta. Define urgency ("ideal_agora", "pode_esperar", ou "atencao_epoca_errada") e explica a incerteza em season_timing_advice.
-5. WHAT_TO_DO: Lista ordenada de 2 a 5 ações concretas e imediatas para o utilizador fazer (ex.: "1. Retirar os 2 chupões que nascem no interior da bifurcação").
-6. HOW_TO_DO: Passo a passo técnico de execução adaptado àquela foto específica (onde posicionar a tesoura, que ramo cortar primeiro, como desbastar os frutos mais pequenos para deixar espaço para os maiores vingarem).
-7. TOOLS_NEEDED: Ferramentas exatas recomendadas (tesoura de corte deslizante bypass, tesourão de duas mãos, serrote de poda, luvas).
-8. CUT_TECHNIQUE: Técnica do corte (ângulo a 45° inclinado, preservar o anel cicatricial, nunca cortar rente demais nem deixar tocos compridos que apodrecem).
-9. CAUTIONS_AND_HEALING: Higiene e cicatrização (desinfeção da lâmina com álcool 70°, aplicação de pasta cicatrizante em cortes > 2cm).
-10. PRO_TIP: Dica de ouro profissional para o agricultor.
+2. CONFIRMAR a operação adequada ("poda" ou "monda") e validar a escolha em user_preference_match.
+3. VISUAL_ASSESSMENT: Diagnóstico minucioso do que está visível na foto.
+4. URGÊNCIA & ÉPOCA: Usa o contexto regional do sistema e a fase observada. Define urgency ("ideal_agora", "pode_esperar", ou "atencao_epoca_errada") e explica em season_timing_advice.
+5. WHAT_TO_DO: 2 a 5 ações concretas e imediatas.
+6. HOW_TO_DO: Passo a passo técnico adaptado à foto.
+7. TOOLS_NEEDED: Ferramentas exatas recomendadas.
+8. CUT_TECHNIQUE: Técnica do corte (bisel a 45°, preservar anel cicatricial).
+9. CAUTIONS_AND_HEALING: Desinfeção e pasta cicatrizante.
+10. PRO_TIP: Dica prática profissional.
 
 Responde segundo o esquema JSON solicitado, usando a língua escolhida no contexto regional e mantendo os valores enum do esquema.`;
 

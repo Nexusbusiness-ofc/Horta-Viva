@@ -79,8 +79,8 @@ export async function callGemini({
     };
   }
 
-  // Tentar gemini-2.5-flash e fallback para gemini-2.0-flash
-  const modelsToTry = [model, "gemini-2.5-flash", "gemini-2.0-flash"];
+  // Compatível com modelos Gemini 3.6 Flash e fallbacks atuais
+  const modelsToTry = [model, "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
   const uniqueModels = [...new Set(modelsToTry)];
 
   let lastError = null;
@@ -100,7 +100,12 @@ export async function callGemini({
       }
 
       const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const answerParts = parts.filter((p) => !p?.thought && typeof p?.text === "string");
+      const text = (answerParts.length ? answerParts : parts)
+        .map((p) => (typeof p?.text === "string" ? p.text : ""))
+        .join("\n")
+        .trim();
       if (!text) {
         throw new Error("A IA não devolveu resposta legível.");
       }

@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { Scissors, CheckCircle2, XCircle, Lightbulb, Wrench, Box, Layers, Lock } from "lucide-react";
 import { PODA_SCHEMAS } from "@/lib/pruningThinningSchemas";
 import Poda3DViewer from "./Poda3DViewer";
+import Poda2DIllustration from "./Poda2DIllustration";
 import { useSubscription } from "@/lib/subscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 
@@ -463,7 +464,7 @@ export default function PodaSchemaViewer({
 
       {viewDimension === "3d" ? <div className="relative rounded-3xl overflow-hidden">
           <div className={!canAccessPruning3D ? "filter blur-md pointer-events-none select-none opacity-30" : ""}>
-            <Poda3DViewer diagramType={schema.diagramType} name={poda?.name} />
+            <Poda3DViewer poda={poda} diagramType={schema.diagramType} name={poda?.name} />
           </div>
           {!canAccessPruning3D && <div className="absolute inset-0 z-10 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
               <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 max-w-sm w-full border border-stone-200 shadow-xl text-center space-y-3 animate-in fade-in zoom-in-95">
@@ -489,8 +490,8 @@ export default function PodaSchemaViewer({
             {/* 1. Ângulo de Corte Anatómico */}
             <CutAngleDiagram cutAngle={schema.cutAngle} cutHeight={schema.cutHeight} />
 
-            {/* 2. Diagrama de Arquitetura da Árvore */}
-            <TreeArchitectureDiagram type={schema.diagramType} name={poda?.name} />
+            {/* 2. Ilustração Botânica 2D Específica (Antes / Depois) */}
+            <Poda2DIllustration poda={poda} diagramType={schema.diagramType} name={poda?.name} />
           </div>
           {!canAccessPruning2D && <div className="absolute inset-0 z-10 flex items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
               <div className="bg-white/95 backdrop-blur-md rounded-3xl p-5 sm:p-6 max-w-sm w-full border border-stone-200 shadow-xl text-center space-y-3 animate-in fade-in zoom-in-95">
