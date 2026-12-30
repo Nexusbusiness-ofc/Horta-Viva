@@ -4,12 +4,14 @@ import { readRegionalPreferences } from "./regionalPreferences.js";
 import { getRegionalAIContext, regionalizeItems } from "./regionalClimate.js";
 
 const API_KEY_STORAGE = "hortaviva_gemini_api_key";
+const DEFAULT_GEMINI_PROXY_URL = "https://horta-viva-ai.andresantosalves2008.workers.dev/";
 
 export function getStoredGeminiKey() {
-  if (typeof window === "undefined") return "";
-  const stored = localStorage.getItem(API_KEY_STORAGE);
-  if (stored && stored.trim()) return stored.trim();
-  return import.meta.env?.VITE_GEMINI_API_KEY || "";
+  if (typeof window !== "undefined") {
+    const stored = (localStorage.getItem(API_KEY_STORAGE) || "").trim();
+    if (stored) return stored;
+  }
+  return (import.meta.env?.VITE_GEMINI_API_KEY || "").trim();
 }
 
 export function saveGeminiKey(key) {
@@ -22,7 +24,7 @@ export function saveGeminiKey(key) {
 }
 
 export function hasGeminiKey() {
-  return Boolean(getStoredGeminiKey());
+  return Boolean(getStoredGeminiKey() || DEFAULT_GEMINI_PROXY_URL);
 }
 
 /**
@@ -45,14 +47,11 @@ export async function callGemini({
   prompt,
   fileUrls = [],
   responseJsonSchema = null,
-  model = "gemini-2.5-flash",
+  model = "gemini-flash-latest",
 }) {
-  const apiKey = getStoredGeminiKey();
-  if (!apiKey) {
-    const err = new Error("CHAVE_GEMINI_NECESSARIA");
-    err.code = "API_KEY_MISSING";
-    throw err;
-  }
+  const customKey =
+    typeof window !== "undefined" ? (localStorage.getItem(API_KEY_STORAGE) || "").trim() : "";
+  const apiKey = customKey || getStoredGeminiKey();
 
   const parts = [];
 
@@ -79,22 +78,27 @@ export async function callGemini({
     };
   }
 
-  // Compatível com modelos Gemini 3.6 Flash e fallbacks atuais
-  const modelsToTry = [model, "gemini-3.6-flash", "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+  // Usa o proxy seguro Cloudflare Worker por defeito (ou modelo Gemini atual se o utilizador usar chave própria)
+  const modelsToTry = [model, "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
   const uniqueModels = [...new Set(modelsToTry)];
 
   let lastError = null;
   for (const currentModel of uniqueModels) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`;
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify(payload),
-      });
+      const response = !customKey
+        ? await fetch(DEFAULT_GEMINI_PROXY_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ model: currentModel, payload }),
+          })
+        : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent`, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
+            body: JSON.stringify(payload),
+          });
 
       if (!response.ok) {
         const errData = await response.json().catch(() => ({}));

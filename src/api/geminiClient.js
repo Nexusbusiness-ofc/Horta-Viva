@@ -2,13 +2,20 @@ import { getRegionalAIContext } from "../lib/regionalClimate.js";
 
 const GEMINI_KEY_STORAGE = "hortaviva_gemini_api_key";
 
+// Proxy seguro Cloudflare Worker (a chave Gemini AQ./AIza fica apenas no Cloudflare, nunca no código da app!)
+export const DEFAULT_GEMINI_PROXY_URL = "https://horta-viva-ai.andresantosalves2008.workers.dev/";
+
+export function getGeminiProxyUrl() {
+  const envProxy = (import.meta.env?.VITE_GEMINI_PROXY_URL || "").trim();
+  return envProxy || DEFAULT_GEMINI_PROXY_URL;
+}
+
 export function getGeminiApiKey() {
-  const envKey = (import.meta.env?.VITE_GEMINI_API_KEY || "").trim();
-  if (envKey) return envKey;
   if (typeof window !== "undefined") {
-    return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+    const stored = (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+    if (stored) return stored;
   }
-  return "";
+  return (import.meta.env?.VITE_GEMINI_API_KEY || "").trim();
 }
 
 export function setGeminiApiKey(key) {
@@ -21,13 +28,17 @@ export function setGeminiApiKey(key) {
   window.dispatchEvent(new CustomEvent("hortaviva_gemini_key_changed"));
 }
 
+// Sempre ativo por defeito através do proxy seguro Cloudflare Worker (sem exigir chave ao utilizador)
 export function hasGeminiApiKey() {
-  return Boolean(getGeminiApiKey());
+  return Boolean(getGeminiApiKey() || getGeminiProxyUrl());
 }
 
-// Mantém compatibilidade com os modelos da versão web (3.6 Flash) e fallback automático para os modelos ativos
+export function isUsingCustomGeminiKey() {
+  return Boolean(typeof window !== "undefined" && (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim());
+}
+
+// Modelo confirmado a responder HTTP 200 no proxy Cloudflare primeiro
 const GEMINI_MODELS = [
-  "gemini-3.6-flash",
   "gemini-flash-latest",
   "gemini-2.5-flash",
   "gemini-2.0-flash",
@@ -35,15 +46,8 @@ const GEMINI_MODELS = [
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-function getApiUrl(model) {
+function getDirectApiUrl(model) {
   return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-}
-
-function getApiHeaders(apiKey) {
-  return {
-    "Content-Type": "application/json",
-    "x-goog-api-key": apiKey,
-  };
 }
 
 function extractCandidateText(data) {
@@ -57,14 +61,37 @@ function extractCandidateText(data) {
   return parts.map((p) => (typeof p?.text === "string" ? p.text : "")).join("\n").trim();
 }
 
-async function generateContent(payload) {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    const err = new Error("Chave da API Google Gemini não configurada.");
+async function callModelEndpoint(model, bodyToSend) {
+  const customKey = isUsingCustomGeminiKey() ? getGeminiApiKey() : "";
+  const proxyUrl = getGeminiProxyUrl();
+
+  // Preferir o proxy Cloudflare seguro (exceto se o utilizador configurou manualmente a sua própria chave)
+  if (!customKey && proxyUrl) {
+    return fetch(proxyUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model, payload: bodyToSend }),
+    });
+  }
+
+  const keyToUse = customKey || getGeminiApiKey();
+  if (!keyToUse) {
+    const err = new Error("Serviço Google Gemini indisponível.");
     err.code = "API_KEY_MISSING";
     throw err;
   }
 
+  return fetch(getDirectApiUrl(model), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": keyToUse,
+    },
+    body: JSON.stringify(bodyToSend),
+  });
+}
+
+async function generateContent(payload) {
   const regionalPayload = {
     ...payload,
     systemInstruction: {
@@ -83,11 +110,7 @@ async function generateContent(payload) {
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await fetch(getApiUrl(model), {
-          method: "POST",
-          headers: getApiHeaders(apiKey),
-          body: JSON.stringify(bodyToSend),
-        });
+        const response = await callModelEndpoint(model, bodyToSend);
 
         if (response.ok) {
           return await response.json();
@@ -96,17 +119,15 @@ async function generateContent(payload) {
         const errText = await response.text();
         let detail = errText;
         try {
-          detail = JSON.parse(errText)?.error?.message || errText;
+          detail = JSON.parse(errText)?.error?.message || JSON.parse(errText)?.error || errText;
         } catch {}
 
         lastError = new Error(`Erro na API Google Gemini (${response.status}): ${detail}`);
 
-        // Chave inválida ou sem permissão — não vale a pena testar outros modelos
-        if (response.status === 401 || (response.status === 403 && /api key|expired|invalid|permission/i.test(detail))) {
+        if (response.status === 401 || (response.status === 403 && /api key|expired|invalid|permission/i.test(String(detail)))) {
           throw lastError;
         }
 
-        // Se o modelo rejeitar responseSchema estrito, tenta de novo mantendo JSON livre
         if (
           response.status === 400 &&
           !strippedSchema &&
@@ -118,7 +139,6 @@ async function generateContent(payload) {
           continue;
         }
 
-        // Se o modelo não existir (404), salta logo para o próximo fallback sem esperar
         if (response.status === 404 || response.status === 400) {
           break;
         }
@@ -145,10 +165,6 @@ async function generateContent(payload) {
   throw lastError || new Error("Não foi possível contactar a IA da Google.");
 }
 
-/**
- * Converte e otimiza um ficheiro de imagem (File ou Blob) para uma string Base64 limpa.
- * Redimensiona imagens grandes (>1280px) para evitar excesso de memória em telemóveis.
- */
 export async function fileToBase64(file) {
   if (typeof document !== "undefined" && typeof createImageBitmap === "function") {
     try {
@@ -212,53 +228,30 @@ function cleanJsonText(raw) {
   return cleaned.trim();
 }
 
-/**
- * Testa rapidamente se a chave da API Google Gemini está funcional.
- */
 export async function testGeminiApiKey(candidateKey) {
-  const prev = getGeminiApiKey();
-  const target = (candidateKey ?? prev).trim();
-  if (!target) throw new Error("Insere uma chave da API Gemini válida.");
-  try {
-    const response = await fetch(getApiUrl("gemini-flash-latest"), {
-      method: "POST",
-      headers: getApiHeaders(target),
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
-        generationConfig: { maxOutputTokens: 8 },
-      }),
-    });
-    if (response.ok) return true;
-    const txt = await response.text();
-    let detail = txt;
-    try {
-      detail = JSON.parse(txt)?.error?.message || txt;
-    } catch {}
-    // Fallback rápido para gemini-2.5-flash se o alias não estiver disponível
-    if (response.status === 404) {
-      const r2 = await fetch(getApiUrl("gemini-2.5-flash"), {
+  const payload = {
+    contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
+    generationConfig: { maxOutputTokens: 256, temperature: 0 },
+  };
+  const target = (candidateKey || "").trim();
+  const response = target
+    ? await fetch(getDirectApiUrl("gemini-flash-latest"), {
         method: "POST",
-        headers: getApiHeaders(target),
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
-          generationConfig: { maxOutputTokens: 8 },
-        }),
+        headers: { "Content-Type": "application/json", "x-goog-api-key": target },
+        body: JSON.stringify(payload),
+      })
+    : await fetch(getGeminiProxyUrl(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "gemini-flash-latest", payload }),
       });
-      if (r2.ok) return true;
-    }
-    throw new Error(`Chave recusada (${response.status}): ${detail}`);
-  } catch (err) {
-    throw err;
-  }
+
+  if (response.ok) return true;
+  const txt = await response.text();
+  throw new Error(`Chave/serviço recusado (${response.status}): ${txt}`);
 }
 
 export async function identifyPlantWithGemini(file, prompt, schema) {
-  if (!getGeminiApiKey()) {
-    const err = new Error("Chave da API Google Gemini não configurada.");
-    err.code = "API_KEY_MISSING";
-    throw err;
-  }
-
   const encoded = await fileToBase64(file);
   const base64 = typeof encoded === "string" ? encoded : encoded.base64;
   const mimeType = (typeof encoded === "object" && encoded.mimeType) || file.type || "image/jpeg";
@@ -268,12 +261,7 @@ export async function identifyPlantWithGemini(file, prompt, schema) {
       {
         parts: [
           { text: prompt },
-          {
-            inlineData: {
-              mimeType,
-              data: base64,
-            },
-          },
+          { inlineData: { mimeType, data: base64 } },
         ],
       },
     ],
@@ -291,39 +279,22 @@ export async function identifyPlantWithGemini(file, prompt, schema) {
     throw new Error("A IA do Google não retornou conteúdo para esta fotografia.");
   }
 
-  const cleaned = cleanJsonText(rawText);
-  return JSON.parse(cleaned);
+  return JSON.parse(cleanJsonText(rawText));
 }
 
 export async function askGeminiAgriculturalAI(prompt) {
-  if (!getGeminiApiKey()) {
-    const err = new Error("Chave da API Google Gemini não configurada.");
-    err.code = "API_KEY_MISSING";
-    throw err;
-  }
-
-  const payload = {
+  const data = await generateContent({
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: { temperature: 0.4 },
-  };
-
-  const data = await generateContent(payload);
+  });
   const rawText = extractCandidateText(data);
-
   if (!rawText) {
     throw new Error("A IA não gerou uma resposta.");
   }
-
   return rawText;
 }
 
 export async function askGeminiAboutPhoto(file, prompt) {
-  if (!getGeminiApiKey()) {
-    const err = new Error("Chave da API Google Gemini não configurada.");
-    err.code = "API_KEY_MISSING";
-    throw err;
-  }
-
   const encoded = await fileToBase64(file);
   const base64 = typeof encoded === "string" ? encoded : encoded.base64;
   const mimeType = (typeof encoded === "object" && encoded.mimeType) || file.type || "image/jpeg";
@@ -342,7 +313,6 @@ export async function askGeminiAboutPhoto(file, prompt) {
   if (!answer) {
     throw new Error("A IA não gerou uma resposta para esta fotografia.");
   }
-
   return answer;
 }
 
@@ -380,12 +350,6 @@ const PODA_MONDA_SCHEMA = {
 };
 
 export async function analyzePodaMondaWithGemini(file, userPreference = "auto") {
-  if (!getGeminiApiKey()) {
-    const err = new Error("Chave da API Google Gemini não configurada.");
-    err.code = "API_KEY_MISSING";
-    throw err;
-  }
-
   const preferenceText =
     userPreference === "poda"
       ? "Pretendo fazer PODA (cortar ramos, rebentos ladrões, limpeza, arejamento ou condução)"

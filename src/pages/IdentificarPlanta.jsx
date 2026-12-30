@@ -452,26 +452,24 @@ export default function IdentificarPlanta() {
             </div>
           </div>}
 
-        {/* Barra de Estado do Motor de IA + Configuração de Chave Gemini */}
-        <div className={`rounded-2xl border px-4 py-2.5 shadow-2xs space-y-2.5 ${hasCloudKey ? "bg-emerald-50/80 border-emerald-200/80" : "bg-amber-50/90 border-amber-300/80"}`}>
+        {/* Barra de Estado do Motor de IA + Configuração Opcional de Chave Pessoal */}
+        <div className="rounded-2xl border px-4 py-2.5 shadow-2xs space-y-2.5 bg-emerald-50/80 border-emerald-200/80">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <div className="flex items-center gap-2 text-xs">
-              <span className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${hasCloudKey ? "bg-emerald-100 text-emerald-700" : "bg-amber-200 text-amber-800"}`}>
+              <span className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 bg-emerald-100 text-emerald-700">
                 <Cpu className="w-3.5 h-3.5" />
               </span>
               <span className="font-bold text-stone-800">
-                {hasCloudKey
-                  ? i18nT("Google Gemini Vision ativo (máxima precisão) ✅")
-                  : i18nT("Modo local offline aproximado — ativa a chave Gemini para identificação exata")}
+                {i18nT("Google Gemini Vision ativo (IA Oficial Horta Viva) ✅")}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setShowKeyConfig(prev => !prev)}
-              className={`text-[11px] font-bold inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border transition-colors ${hasCloudKey ? "text-emerald-800 bg-white border-emerald-200 hover:bg-emerald-100" : "text-amber-950 bg-amber-300 border-amber-400 hover:bg-amber-400"}`}
+              className="text-[11px] font-bold inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border transition-colors text-emerald-800 bg-white border-emerald-200 hover:bg-emerald-100"
             >
               <KeyRound className="w-3 h-3" />
-              <span>{hasCloudKey ? i18nT("Gerir chave Gemini") : i18nT("Ativar Gemini IA")}</span>
+              <span>{i18nT("Chave própria (opcional)")}</span>
             </button>
           </div>
           {showKeyConfig && (

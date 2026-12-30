@@ -151,9 +151,9 @@ Responde diretamente à pergunta específica do utilizador, de forma clara, prá
               {remainingFreeAI > 0 ? <span>{i18nT(remainingFreeAI)}{i18nT(" de ")}{i18nT(FREE_AI_LIMIT)}{i18nT(" chats grátis")}</span> : <span className="font-bold text-amber-200">{i18nT("Planos (1,99€)")}</span>}
             </button>}
 
-          <button type="button" onClick={() => setShowKeyBox(v => !v)} className={`flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl transition-all shadow-sm ${geminiActive ? "bg-emerald-400/30 text-white hover:bg-emerald-400/40" : "bg-amber-400 text-emerald-950 hover:bg-amber-300"}`} title={i18nT("Configurar chave da API Google Gemini")}>
+          <button type="button" onClick={() => setShowKeyBox(v => !v)} className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-xl transition-all shadow-sm bg-emerald-400/25 text-white hover:bg-emerald-400/40" title={i18nT("IA Google Gemini ativa — opção para usar chave própria")}>
             <KeyRound className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{geminiActive ? i18nT("Gemini ✓") : i18nT("Ativar Gemini")}</span>
+            <span className="hidden sm:inline">{i18nT("Gemini ✓")}</span>
           </button>
 
           <Link to="/identificar" className="flex items-center gap-1.5 bg-white/20 hover:bg-white/30 text-white text-xs font-semibold px-3 py-1 rounded-xl transition-all shadow-sm" title={i18nT("Identificador IA (plantas e animais por foto)")}>
