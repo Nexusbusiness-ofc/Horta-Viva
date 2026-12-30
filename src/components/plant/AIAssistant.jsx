@@ -183,7 +183,7 @@ Responde diretamente à pergunta específica do utilizador, de forma clara, prá
             type="password"
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
-            placeholder={i18nT("Cola aqui a tua chave Gemini (AIza...)...")}
+            placeholder={i18nT("Cola aqui a tua chave Gemini (AQ... ou AIza...)...")}
             className="flex-1 rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs text-stone-800 outline-none focus:ring-2 focus:ring-emerald-400"
           />
           <div className="flex gap-1.5">

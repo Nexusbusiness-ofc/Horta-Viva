@@ -35,8 +35,15 @@ const GEMINI_MODELS = [
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-function getApiUrl(model, apiKey) {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+function getApiUrl(model) {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+}
+
+function getApiHeaders(apiKey) {
+  return {
+    "Content-Type": "application/json",
+    "x-goog-api-key": apiKey,
+  };
 }
 
 function extractCandidateText(data) {
@@ -76,9 +83,9 @@ async function generateContent(payload) {
 
     for (let attempt = 0; attempt < 2; attempt += 1) {
       try {
-        const response = await fetch(getApiUrl(model, apiKey), {
+        const response = await fetch(getApiUrl(model), {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getApiHeaders(apiKey),
           body: JSON.stringify(bodyToSend),
         });
 
@@ -213,9 +220,9 @@ export async function testGeminiApiKey(candidateKey) {
   const target = (candidateKey ?? prev).trim();
   if (!target) throw new Error("Insere uma chave da API Gemini válida.");
   try {
-    const response = await fetch(getApiUrl("gemini-flash-latest", target), {
+    const response = await fetch(getApiUrl("gemini-flash-latest"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getApiHeaders(target),
       body: JSON.stringify({
         contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
         generationConfig: { maxOutputTokens: 8 },
@@ -229,9 +236,9 @@ export async function testGeminiApiKey(candidateKey) {
     } catch {}
     // Fallback rápido para gemini-2.5-flash se o alias não estiver disponível
     if (response.status === 404) {
-      const r2 = await fetch(getApiUrl("gemini-2.5-flash", target), {
+      const r2 = await fetch(getApiUrl("gemini-2.5-flash"), {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiHeaders(target),
         body: JSON.stringify({
           contents: [{ parts: [{ text: "Responde apenas: OK" }] }],
           generationConfig: { maxOutputTokens: 8 },
